@@ -8,6 +8,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 - The Sound guide in the manual, for `glonk.dev/sound`, a module of its own (#120).
 
+### Fixed
+
+- `web/glonk.js` no longer makes a fresh glyph atlas on every frame of a screen whose colors fill 4 of the WebGL addon's pages. It waits for 8, half the 16 pages a WebGL2 GPU allows at the least before the addon merges them, so such a screen keeps its frame rate, and a game's sound, fed on the same thread, no longer runs dry (#181).
+
 ## [0.16.2] - 2026-11-23
 
 On top of 0.16.1 this release is the manual: ten guides by task, and the README as a front page. Nothing in the API was removed, renamed or changed. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.16.1.

@@ -36,13 +36,15 @@ globalThis.glonkPlay = async function glonkPlay(box, { game, cols = 80, rows = 2
     webgl.onContextLoss(() => webgl.dispose());
     term.loadAddon(webgl);
     // shortcut: addon-webgl 0.19.0 draws wrong cells once its atlas merges pages (xterm.js #5883, glonk
-    // #164), so a fresh atlas starts long before that; delete once a stable xterm.js has the fix.
+    // #164), so a fresh atlas starts before that; delete once a stable xterm.js has the fix. It merges
+    // only once it holds a page for each texture unit, 16 at the least under WebGL2, so a fresh one at 8
+    // leaves a frame room for 8 more. At 4, a screen that needed 4 made a fresh atlas every frame.
     let pages = 1;
     webgl.onChangeTextureAtlas(() => { pages = 1; });
     webgl.onAddTextureAtlasCanvas(() => { pages++; });
     webgl.onRemoveTextureAtlasCanvas(() => { pages--; });
     term.onRender(() => {
-      if (pages < 4) return;
+      if (pages < 8) return;
       // An atlas option changed makes a new atlas, and changed back, a fresh one like the first.
       term.options.drawBoldTextInBrightColors = !term.options.drawBoldTextInBrightColors;
       term.options.drawBoldTextInBrightColors = !term.options.drawBoldTextInBrightColors;

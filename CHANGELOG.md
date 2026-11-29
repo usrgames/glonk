@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-11-29
+
+On top of 0.16.2 this release keeps a web page's frame rate on a screen of many colors, and adds the Sound guide to the manual. Nothing in the API was removed, renamed or changed. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.16.2.
+
 ### Added
 
 - The Sound guide in the manual, for `glonk.dev/sound`, a module of its own (#120).
@@ -380,7 +384,8 @@ The first release. The API is pre-1.0 and may still change. The README lists the
 - Three example programs (`bounce2d`, `cube3d` and a model `viewer`), runnable examples in the package documentation, fuzz tests for the parsers, rasterizers and clipping, and a test that keeps the documentation complete.
 - Continuous integration (format, vet and race tests on Linux and macOS for Go 1.26 and 1.27, cross-compilation, 32-bit tests), Dependabot, a security policy and contributing notes.
 
-[Unreleased]: https://github.com/usrgames/glonk/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/usrgames/glonk/compare/v0.16.3...HEAD
+[0.16.3]: https://github.com/usrgames/glonk/compare/v0.16.2...v0.16.3
 [0.16.2]: https://github.com/usrgames/glonk/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/usrgames/glonk/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/usrgames/glonk/compare/v0.15.0...v0.16.0

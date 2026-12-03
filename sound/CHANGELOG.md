@@ -4,6 +4,10 @@ The changes to `glonk.dev/sound`, a module of its own with its own versions, tag
 
 ## [Unreleased]
 
+### Fixed
+
+- In a browser that plays through a ScriptProcessorNode, as on a page whose policy refuses oto's worklet, `Open` no longer stops the game before its first frame: the device holds oto's own 2048 frames there, a power of two, where 40 ms was 1920, which the node refuses.
+
 ## [0.1.0] - 2026-11-23
 
 The first release: sounds placed in a scene, mixed, and played on the sound device.

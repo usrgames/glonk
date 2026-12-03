@@ -4,6 +4,10 @@ The changes to `glonk.dev/sound`, a module of its own with its own versions, tag
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-02
+
+A fix for the browser: a game that opens sound on a page without AudioWorklet no longer stops before its first frame. Nothing was removed, renamed or changed.
+
 ### Fixed
 
 - In a browser that plays through a ScriptProcessorNode, as on a page whose policy refuses oto's worklet, `Open` no longer stops the game before its first frame: the device holds oto's own 2048 frames there, a power of two, where 40 ms was 1920, which the node refuses.
@@ -21,5 +25,6 @@ The first release: sounds placed in a scene, mixed, and played on the sound devi
 - `Open` plays a mixer on the sound device through [oto](https://github.com/ebitengine/oto), with no C compiler on macOS and Linux. Where there is no device it returns an error, and the game plays on in silence.
 - `examples/listen`, three sounds to walk among, and [the Sound guide](https://glonk.dev/manual/sound/).
 
-[Unreleased]: https://github.com/usrgames/glonk/compare/sound/v0.1.0...HEAD
+[Unreleased]: https://github.com/usrgames/glonk/compare/sound/v0.1.1...HEAD
+[0.1.1]: https://github.com/usrgames/glonk/compare/sound/v0.1.0...sound/v0.1.1
 [0.1.0]: https://github.com/usrgames/glonk/releases/tag/sound/v0.1.0

@@ -50,3 +50,14 @@ func TestOpenOnce(t *testing.T) {
 		t.Errorf("wanted a second Open refused, got %v and %v", s, err)
 	}
 }
+
+// In a browser the device's size is oto's own, a power of two frames, which a ScriptProcessorNode
+// needs: asked for 40 ms, 1920 frames, it throws and the game stops before its first frame.
+func TestDeviceBuffer(t *testing.T) {
+	if got := deviceBuffer("js"); got != 0 {
+		t.Errorf("wanted oto's own size in a browser, got %v", got)
+	}
+	if got := deviceBuffer("darwin"); got != buffered {
+		t.Errorf("wanted %v on a machine, got %v", buffered, got)
+	}
+}

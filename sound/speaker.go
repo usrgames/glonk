@@ -46,7 +46,7 @@ func Open(m *Mixer) (*Speaker, error) {
 		SampleRate:   Rate,
 		ChannelCount: 2,
 		Format:       oto.FormatFloat32LE,
-		BufferSize:   buffered,
+		BufferSize:   deviceBuffer(runtime.GOOS),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sound: %w", err)
@@ -68,6 +68,16 @@ func Open(m *Mixer) (*Speaker, error) {
 	player.Play()
 	kept = &Speaker{ctx: ctx, player: player}
 	return kept, nil
+}
+
+// deviceBuffer is how much of the mix the sound device holds on goos. A browser gets oto's own
+// size, 2048 frames: a page without AudioWorklet, or whose policy refuses oto's worklet, plays
+// through a ScriptProcessorNode, which takes a power of two frames only, and 40 ms is 1920.
+func deviceBuffer(goos string) time.Duration {
+	if goos == "js" {
+		return 0
+	}
+	return buffered
 }
 
 // Close stops the speaker. Sound does not play again in this program.

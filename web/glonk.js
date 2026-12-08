@@ -261,14 +261,16 @@ void main() {
     // One cell's glyph is drawn here, in white, then copied into the atlas.
     const slot = document.createElement("canvas");
     const pen = slot.getContext("2d");
-    // Any CSS color, as the canvas paints it, so that oklch() or color-mix() read as well as #fff.
-    // One that is not a color leaves the fallback.
+    // Any CSS color, as a canvas paints it, so that oklch() or color-mix() read as well as #fff.
+    // One that is not a color leaves the fallback. It is read back on a canvas of its own, made for
+    // reading, so that slot, which draws the glyphs, is never read.
+    const dot = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const read = (css, fallback) => {
-      pen.fillStyle = fallback;
-      pen.fillStyle = css ?? fallback;
-      pen.clearRect(0, 0, 1, 1);
-      pen.fillRect(0, 0, 1, 1);
-      const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
+      dot.fillStyle = fallback;
+      dot.fillStyle = css ?? fallback;
+      dot.clearRect(0, 0, 1, 1);
+      dot.fillRect(0, 0, 1, 1);
+      const [r, g, b] = dot.getImageData(0, 0, 1, 1).data;
       return r << 16 | g << 8 | b;
     };
     const page = { fg: read(colors.foreground, "#e5e5e5"), bg: read(colors.background, "#000000") };

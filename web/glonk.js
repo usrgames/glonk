@@ -490,29 +490,35 @@ void main() {
     on("focusin", () => call("focus", true));
     on("focusout", () => call("focus", false));
 
-    // The pointer, in the cell it is over. A button held in a move is the left, the middle or the right.
+    // The pointer, in the cell it is over. Over box but off the grid, as in a margin round the canvas,
+    // it is in none, and the game hears nothing. A button held in a move is the left, the middle or
+    // the right.
     const cell = (e) => {
       const r = canvas.getBoundingClientRect();
-      return [Math.floor((e.clientX - r.left) * cols / r.width), Math.floor((e.clientY - r.top) * rows / r.height)];
+      const col = Math.floor((e.clientX - r.left) * cols / r.width), row = Math.floor((e.clientY - r.top) * rows / r.height);
+      return col >= 0 && col < cols && row >= 0 && row < rows ? [col, row] : null;
+    };
+    const pointer = (kind, button, e) => {
+      const at = cell(e);
+      if (at) call("pointer", kind, button, ...at);
     };
     const heldButton = (b) => (b & 1 ? 0 : b & 4 ? 1 : b & 2 ? 2 : -1);
-    on("pointermove", (e) => call("pointer", "move", heldButton(e.buttons), ...cell(e)));
-    on("pointerdown", (e) => call("pointer", "down", e.button, ...cell(e)));
-    on("pointerup", (e) => call("pointer", "up", e.button, ...cell(e)));
-    // A press on the game gives it the keyboard. Only its mousedown's default, which would start a
-    // selection, is stopped, so a drag selects nothing and the page still hears the press: a sound
-    // library may wait for one to start its audio. Taking the focus scrolls nothing, or a press on a
-    // game partly in view would move it under the pointer.
-    on("pointerdown", () => canvas.focus({ preventScroll: true }), false, canvas);
-    on("mousedown", (e) => e.preventDefault(), false, canvas);
+    on("pointermove", (e) => pointer("move", heldButton(e.buttons), e));
+    on("pointerdown", (e) => pointer("down", e.button, e));
+    on("pointerup", (e) => pointer("up", e.button, e));
+    // A press anywhere in box gives the game the keyboard. Only its mousedown's default, which would
+    // start a selection, is stopped, so a drag selects nothing and the page still hears the press: a
+    // sound library may wait for one to start its audio. Taking the focus scrolls nothing, or a press
+    // on a game partly in view would move it under the pointer.
+    on("pointerdown", () => canvas.focus({ preventScroll: true }), false);
+    on("mousedown", (e) => e.preventDefault(), false);
     // The wheel and the right button are the game's only while it has the keyboard, so that a visitor
     // can still scroll the page past it.
     on("wheel", (e) => {
       if (!mine()) return;
       e.preventDefault();
-      const [col, row] = cell(e);
-      if (e.deltaY) call("pointer", "wheel", e.deltaY < 0 ? 0 : 1, col, row);
-      if (e.deltaX) call("pointer", "wheel", e.deltaX < 0 ? 2 : 3, col, row);
+      if (e.deltaY) pointer("wheel", e.deltaY < 0 ? 0 : 1, e);
+      if (e.deltaX) pointer("wheel", e.deltaX < 0 ? 2 : 3, e);
     }, { capture: true, passive: false });
     on("contextmenu", (e) => { if (mine()) e.preventDefault(); });
 

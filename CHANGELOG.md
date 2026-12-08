@@ -33,7 +33,7 @@ In Chrome 157 on macOS, at a device pixel ratio of 2, with games built with glon
 - Five more scenes at 160 by 53 and 80 by 24 drew 30 frames a second with both, and took the player 0.2 to 0.5 ms a frame, against 0.5 to 1.7 ms.
 - At 200 by 66 both 3D scenes still have about 1.5 long tasks a second, from the games' own work: the player's longest piece of work there was 1.2 ms.
 - At 160 by 53, every pixel of 11 test frames equals the engine's `FrameBuffer.Image` of the same frame.
-- `glonk.js` is 25,727 bytes. xterm.js, its addon, its stylesheet and the old `glonk.js` were 749,247.
+- `glonk.js` is 27,268 bytes. xterm.js, its addon, its stylesheet and the old `glonk.js` were 749,247.
 
 Not measured: Safari, Firefox, phones.
 

@@ -499,7 +499,7 @@ void main() {
     // Tab leaves the game and Command is the browser's: neither is the game's.
     const browsers = (e) => e.key === "Tab" || e.metaKey;
     on("keydown", (e) => {
-      if (browsers(e)) { e.stopPropagation(); return; }
+      if (browsers(e)) return;
       e.preventDefault();
       call("key", e.key, e.code, mods(e), e.repeat ? 2 : 1);
     });

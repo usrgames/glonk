@@ -274,6 +274,12 @@ void main() {
       throw new Error(`the font must be a CSS font with its size in px, as "16px monospace", not ${JSON.stringify(font)}`);
     }
 
+    // A browser without WebGL2 is told so before it downloads the game.
+    const canvas = document.createElement("canvas");
+    canvas.tabIndex = 0;
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false });
+    if (!gl) throw new Error("this browser has no WebGL2 to draw the game");
+
     const answer = await fetch(game);
     if (!answer.ok) throw new Error(`could not load the game (${answer.status})`);
     const body = /\.gz$/.test(new URL(game, location.href).pathname)
@@ -295,11 +301,6 @@ void main() {
     };
     const page = { fg: read(colors.foreground, "#e5e5e5"), bg: read(colors.background, "#000000") };
     await Promise.all([base, `bold ${base}`].map((f) => document.fonts?.load(f).catch(() => {})));
-
-    const canvas = document.createElement("canvas");
-    canvas.tabIndex = 0;
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false });
-    if (!gl) throw new Error("this browser has no WebGL2 to draw the game");
 
     const count = cols * rows;
     const cells = { ch: new Uint32Array(count).fill(32), fg: new Uint32Array(count), bg: new Uint32Array(count), at: new Uint8Array(count) };

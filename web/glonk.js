@@ -283,6 +283,8 @@ void main() {
     // A browser without WebGL2 is told so before it downloads the game.
     const canvas = document.createElement("canvas");
     canvas.tabIndex = 0;
+    // The canvas takes the focus, so it takes box's name, where the page gave box one.
+    if (box.hasAttribute("aria-label")) canvas.setAttribute("aria-label", box.getAttribute("aria-label"));
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false });
     if (!gl) throw new Error("this browser has no WebGL2 to draw the game");
 

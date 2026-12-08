@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-glonk is pre-1.0. Only the latest release (v0.16.x), the latest release of `glonk.dev/sound` (sound/v0.1.x) and the latest commit on `main` are supported. A fix lands on `main` first and ships in a new patch release; older releases are not patched.
+glonk is pre-1.0. Only the latest release (v0.17.x), the latest release of `glonk.dev/sound` (sound/v0.1.x) and the latest commit on `main` are supported. A fix lands on `main` first and ships in a new patch release; older releases are not patched.
 
 ## Reporting a vulnerability
 

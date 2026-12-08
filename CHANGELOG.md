@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-08
+
+On top of 0.16.3 this release draws a game in a web page with glonk's own player, on one canvas, and no longer needs xterm.js. `glonkPlay` takes `font` and `colors` in place of `terminal`, and a game built with 0.16 plays with the new `glonk.js` unchanged. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.16.3.
+
 ### Changed
 
 - `web/glonk.js` draws each frame itself, on a WebGL2 canvas. A page loads `wasm_exec.js` and `glonk.js`, and nothing else (#183).
@@ -417,7 +421,8 @@ The first release. The API is pre-1.0 and may still change. The README lists the
 - Three example programs (`bounce2d`, `cube3d` and a model `viewer`), runnable examples in the package documentation, fuzz tests for the parsers, rasterizers and clipping, and a test that keeps the documentation complete.
 - Continuous integration (format, vet and race tests on Linux and macOS for Go 1.26 and 1.27, cross-compilation, 32-bit tests), Dependabot, a security policy and contributing notes.
 
-[Unreleased]: https://github.com/usrgames/glonk/compare/v0.16.3...HEAD
+[Unreleased]: https://github.com/usrgames/glonk/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/usrgames/glonk/compare/v0.16.3...v0.17.0
 [0.16.3]: https://github.com/usrgames/glonk/compare/v0.16.2...v0.16.3
 [0.16.2]: https://github.com/usrgames/glonk/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/usrgames/glonk/compare/v0.16.0...v0.16.1

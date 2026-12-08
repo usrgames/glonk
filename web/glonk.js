@@ -501,8 +501,9 @@ void main() {
     on("pointerup", (e) => call("pointer", "up", e.button, ...cell(e)));
     // A press on the game gives it the keyboard. Only its mousedown's default, which would start a
     // selection, is stopped, so a drag selects nothing and the page still hears the press: a sound
-    // library may wait for one to start its audio.
-    on("pointerdown", () => canvas.focus(), false, canvas);
+    // library may wait for one to start its audio. Taking the focus scrolls nothing, or a press on a
+    // game partly in view would move it under the pointer.
+    on("pointerdown", () => canvas.focus({ preventScroll: true }), false, canvas);
     on("mousedown", (e) => e.preventDefault(), false, canvas);
     // The wheel and the right button are the game's only while it has the keyboard, so that a visitor
     // can still scroll the page past it.
@@ -539,7 +540,7 @@ void main() {
       },
     };
     go.run(instance); // never settles: the game's Run does not return
-    canvas.focus();
+    canvas.focus({ preventScroll: true });
     return { done, stop: () => call("stop") };
   };
 })();

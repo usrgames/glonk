@@ -265,12 +265,15 @@ void main() {
 
   const play = async (box, { game, cols = 80, rows = 24, font = "16px monospace", colors = {} }) => {
     // One cell's glyph is drawn here, in white, then copied into the atlas. Its font's size in px is
-    // the cell's height: a font the canvas cannot read leaves it at 10px sans-serif, so it is refused.
+    // the cell's height. A font the canvas cannot read leaves the pen's font as it was, so the pen
+    // first gets one no page names, and a font that leaves it so is refused.
     const slot = document.createElement("canvas");
     const pen = slot.getContext("2d");
+    pen.font = "1px glonk-unread";
+    const unread = pen.font;
     pen.font = font;
     const base = pen.font, px = parseFloat(base.match(/([\d.]+)px/)?.[1]);
-    if (!(px > 0) || px !== parseFloat(String(font).match(/([\d.]+)px/i)?.[1])) {
+    if (base === unread || !(px > 0) || px !== parseFloat(String(font).match(/([\d.]+)px/i)?.[1])) {
       throw new Error(`the font must be a CSS font with its size in px, as "16px monospace", not ${JSON.stringify(font)}`);
     }
 

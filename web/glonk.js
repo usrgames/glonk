@@ -5,8 +5,8 @@
 //   cp "$(go list -m -f '{{.Dir}}' glonk.dev)/web/glonk.js" .
 //
 // It needs wasm_exec.js (Go) from the Go that built the game, already loaded, and a browser with
-// WebGL2. It writes no style into the page, so it plays under a content policy of style-src 'self'.
-// One game runs on a page at a time.
+// WebGL2. It writes no style text into the page, so it plays under a content policy of style-src
+// 'self'. One game runs on a page at a time.
 "use strict";
 
 (() => {

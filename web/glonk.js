@@ -281,7 +281,7 @@ void main() {
       return r << 16 | g << 8 | b;
     };
     const page = { fg: read(colors.foreground, "#e5e5e5"), bg: read(colors.background, "#000000") };
-    await document.fonts?.load(base).catch(() => {});
+    await Promise.all([base, `bold ${base}`].map((f) => document.fonts?.load(f).catch(() => {})));
 
     const canvas = document.createElement("canvas");
     canvas.tabIndex = 0;

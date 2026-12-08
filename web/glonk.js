@@ -261,11 +261,15 @@ void main() {
     // One cell's glyph is drawn here, in white, then copied into the atlas.
     const slot = document.createElement("canvas");
     const pen = slot.getContext("2d");
+    // Any CSS color, as the canvas paints it, so that oklch() or color-mix() read as well as #fff.
+    // One that is not a color leaves the fallback.
     const read = (css, fallback) => {
       pen.fillStyle = fallback;
       pen.fillStyle = css ?? fallback;
-      const m = pen.fillStyle.match(/^#(\w{6})$/) ?? pen.fillStyle.match(/(\d+), (\d+), (\d+)/);
-      return m.length === 2 ? parseInt(m[1], 16) : m[1] << 16 | m[2] << 8 | +m[3];
+      pen.clearRect(0, 0, 1, 1);
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
+      return r << 16 | g << 8 | b;
     };
     const page = { fg: read(colors.foreground, "#e5e5e5"), bg: read(colors.background, "#000000") };
     pen.font = font;

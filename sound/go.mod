@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/ebitengine/oto/v3 v3.5.1
-	glonk.dev v0.16.2
+	glonk.dev v0.16.3
 )
 
 require (

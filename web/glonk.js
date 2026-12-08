@@ -276,6 +276,9 @@ void main() {
     if (base === unread || !(px > 0) || px !== parseFloat(String(font).match(/([\d.]+)px/i)?.[1])) {
       throw new Error(`the font must be a CSS font with its size in px, as "16px monospace", not ${JSON.stringify(font)}`);
     }
+    // Bold text is drawn in the font with its weight, where it gives one, made bold: "bold 300 16px X"
+    // is no font.
+    const bold = base.replace(/^(.*?)(?:\b(?:\d+|bolder|bold|lighter)\s+)?([\d.]+px)/, "$1bold $2");
 
     // A browser without WebGL2 is told so before it downloads the game.
     const canvas = document.createElement("canvas");
@@ -303,7 +306,7 @@ void main() {
       return r << 16 | g << 8 | b;
     };
     const page = { fg: read(colors.foreground, "#e5e5e5"), bg: read(colors.background, "#000000") };
-    await Promise.all([base, `bold ${base}`].map((f) => document.fonts?.load(f).catch(() => {})));
+    await Promise.all([base, bold].map((f) => document.fonts?.load(f).catch(() => {})));
 
     const count = cols * rows;
     const cells = { ch: new Uint32Array(count).fill(32), fg: new Uint32Array(count), bg: new Uint32Array(count), at: new Uint8Array(count) };
@@ -311,14 +314,17 @@ void main() {
     const most = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
     // A cell is whole device pixels, twice as tall as wide, from the font's size and the screen's
     // ratio of device pixels to CSS pixels. All of it is worked out again when the ratio changes.
-    let dpr, w, h, face, across, down;
+    let dpr, w, h, face, boldFace, across, down;
     const measure = () => {
       dpr = devicePixelRatio || 1;
       w = Math.max(1, Math.floor(px * dpr / 2));
       h = 2 * w;
       face = base.replace(/[\d.]+px/, `${h}px`);
+      boldFace = bold.replace(/[\d.]+px/, `${h}px`);
       slot.width = w;
       slot.height = h;
+      // Sizing the slot resets the pen to 10px sans-serif, which a face the canvas refused would keep.
+      pen.font = face;
       canvas.width = cols * w;
       canvas.height = rows * h;
       canvas.style.width = `${cols * w / dpr}px`;
@@ -339,7 +345,7 @@ void main() {
       if (cp >= 0x2500 && cp <= 0x257f) drawBox(pen, cp, w, h);
       else if (cp >= 0x2580 && cp <= 0x259f) drawBlock(pen, cp, w, h);
       else {
-        pen.font = key < 0 ? `bold ${face}` : face;
+        pen.font = key < 0 ? boldFace : face;
         pen.textBaseline = baseline;
         const text = String.fromCodePoint(cp), wide = pen.measureText(text).width;
         // A character wider than its cell, as a fallback font may draw one, is narrowed to fit it.

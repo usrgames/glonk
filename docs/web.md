@@ -81,7 +81,7 @@ The page loads two scripts, in this order, and starts the game when the player a
 
 - **`glonkPlay(box, {game, cols, rows, font, colors})`** starts the game in the element `box`, on a canvas of `cols` by `rows` cells.
 - **`game`** is the address of the build. A name that ends in `.gz` is unpacked in the page.
-- **`font`** is a CSS font with its size in px, `"16px monospace"` unless given. Its size is a cell's height, rounded down to an even number of device pixels, and a cell is half as wide.
+- **`font`** is a CSS font with its size in px, `"16px monospace"` unless given. Its size is a cell's height, rounded down to an even number of device pixels, and a cell is half as wide. The canvas is drawn in whole device pixels, and where the page places it off a device pixel, the browser resamples it.
 - **`colors`** is `{foreground, background}`, two CSS colors for what the game leaves to the page: `#e5e5e5` on `#000000` unless given. Each is taken as opaque, so `transparent`, or any color with an alpha of 0, is black.
 - **It gives back `done` and `stop`.** `done` is a promise of how the game ended: `"quit"`, or what went wrong. `stop()` ends the game.
 - **One game runs on a page at a time.** A second `glonkPlay` while one runs is an error.

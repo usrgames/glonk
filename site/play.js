@@ -1,21 +1,20 @@
 // glonk.dev's one script. It lets a visitor play cube3d where its recording is on the cover: the
-// real engine, built for the browser by `make play` and run by the glonk.dev/web package, drawn by
-// xterm.js. This file is the cover's part: the offer, the button and the keys. Starting the game and
-// wiring the keys, a paste and the pointer to it is glonk.js, from the web package, which any site
-// can copy. Nothing beyond this file loads until the visitor asks for it, and without scripts the
-// page is the same less the button.
+// real engine, built for the browser by `make play` and run by the glonk.dev/web package. This file
+// is the cover's part: the offer, the button and the keys. Starting the game, drawing it and wiring
+// the keys, a paste and the pointer to it is glonk.js, from the web package, which any site can
+// copy. Nothing beyond this file loads until the visitor asks for it, and without scripts the page
+// is the same less the button.
 "use strict";
 
 (() => {
   const figure = document.querySelector(".lead");
   if (!figure) return;
 
-  // The game is 120 by 40 cells of Departure Mono at 11 pixels, 7 by 14 each: 840 by 560, the
-  // size of the recording it stands in for.
-  const cols = 120, rows = 40, font = '11px "Departure Mono"';
+  // The game is 120 by 40 cells of 7 by 14 pixels: 840 by 560, the size of the recording it stands
+  // in for. glonk.js makes a cell as tall as the font's size and half as wide.
+  const cols = 120, rows = 40, font = '14px "Departure Mono", monospace';
   const files = {
-    css: "/media/xterm/xterm.css",
-    scripts: ["/media/xterm/xterm.js", "/media/xterm/addon-webgl.js", "/media/play/wasm_exec.js", "/media/play/glonk.js"],
+    scripts: ["/media/play/wasm_exec.js", "/media/play/glonk.js"],
     game: "/media/play/cube3d.wasm.gz",
   };
   const keysText = "W and S walk, A and D step aside, Q and E or the left and right arrows turn, the up and down arrows look. M switches between characters and half blocks, B the edges. Esc stops.";
@@ -60,14 +59,12 @@
     };
 
     try {
-      if (!document.querySelector(`link[href="${files.css}"]`)) document.head.append(el("link", { rel: "stylesheet", href: files.css }));
       for (const src of files.scripts) await load(src);
-      await document.fonts.load(font);
       figure.classList.add("playing");
       figure.append(box, keys);
       const game = await glonkPlay(box, {
-        game: files.game, cols, rows,
-        terminal: { fontFamily: '"Departure Mono", monospace', fontSize: 11, theme: { background: "#000000", foreground: "#c0c0c0" } },
+        game: files.game, cols, rows, font,
+        colors: { foreground: "#c0c0c0", background: "#000000" },
       });
       side.replaceChildren(stop);
       stop.addEventListener("click", game.stop);

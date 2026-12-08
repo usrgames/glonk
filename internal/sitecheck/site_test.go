@@ -209,7 +209,8 @@ func TestTheLinkPreviewNamesAFileOfTheSite(t *testing.T) {
 // page, so that what runs is one file anyone can read. The files the script loads are files of
 // the site too, or the ones make play writes before each deploy, which are not committed. Since
 // #148 one of those is glonk.js, the part of the game any site can copy from the web package:
-// play.js loads it as it loads xterm.js, so the page still has one script tag.
+// play.js loads it, so the page still has one script tag. Since #183 glonk.js draws the game
+// itself, and it and wasm_exec.js are all play.js loads besides the game.
 func TestTheOneScriptIsTheGame(t *testing.T) {
 	const tag = `<script src="/play.js" defer></script>`
 	if index := read(t, "site", "index.html"); strings.Count(index, tag) != 1 {
@@ -226,7 +227,7 @@ func TestTheOneScriptIsTheGame(t *testing.T) {
 
 	script := read(t, "site", "play.js")
 	named := regexp.MustCompile(`"(/[^"]*|[a-z]+://[^"]*)"`).FindAllStringSubmatch(script, -1)
-	if len(named) < 5 {
+	if len(named) < 3 {
 		t.Fatalf("play.js: wanted the files it loads, found %v", named)
 	}
 	for _, m := range named {

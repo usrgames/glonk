@@ -251,6 +251,16 @@ void main() {
   globalThis.glonkPlay = async function glonkPlay(box, { game, cols = 80, rows = 24, font = "16px monospace", colors = {} }) {
     if (globalThis.glonk) throw new Error("a glonk game is already running on this page");
 
+    // One cell's glyph is drawn here, in white, then copied into the atlas. Its font's size in px is
+    // the cell's height: a font the canvas cannot read leaves it at 10px sans-serif, so it is refused.
+    const slot = document.createElement("canvas");
+    const pen = slot.getContext("2d");
+    pen.font = font;
+    const base = pen.font, px = parseFloat(base.match(/([\d.]+)px/)?.[1]);
+    if (!(px > 0) || px !== parseFloat(String(font).match(/([\d.]+)px/i)?.[1])) {
+      throw new Error(`the font must be a CSS font with its size in px, as "16px monospace", not ${JSON.stringify(font)}`);
+    }
+
     const answer = await fetch(game);
     if (!answer.ok) throw new Error(`could not load the game (${answer.status})`);
     const body = /\.gz$/.test(new URL(game, location.href).pathname)
@@ -258,9 +268,6 @@ void main() {
     const go = new Go();
     const { instance } = await WebAssembly.instantiate(await new Response(body).arrayBuffer(), go.importObject);
 
-    // One cell's glyph is drawn here, in white, then copied into the atlas.
-    const slot = document.createElement("canvas");
-    const pen = slot.getContext("2d");
     // Any CSS color, as a canvas paints it, so that oklch() or color-mix() read as well as #fff.
     // One that is not a color leaves the fallback. It is read back on a canvas of its own, made for
     // reading, so that slot, which draws the glyphs, is never read.
@@ -274,8 +281,6 @@ void main() {
       return r << 16 | g << 8 | b;
     };
     const page = { fg: read(colors.foreground, "#e5e5e5"), bg: read(colors.background, "#000000") };
-    pen.font = font;
-    const base = pen.font, px = parseFloat(base.match(/([\d.]+)px/)?.[1] ?? 16);
     await document.fonts?.load(base).catch(() => {});
 
     const canvas = document.createElement("canvas");

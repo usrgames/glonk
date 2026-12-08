@@ -125,7 +125,7 @@ cp &#34;$(go list -m -f &#39;{{.Dir}}&#39; glonk.dev)/web/glonk.js&#34; .
 <li><strong><code>glonkPlay(box, {game, cols, rows, font, colors})</code></strong> starts the game in the element <code>box</code>, on a canvas of <code>cols</code> by <code>rows</code> cells.</li>
 <li><strong><code>game</code></strong> is the address of the build. A name that ends in <code>.gz</code> is unpacked in the page.</li>
 <li><strong><code>font</code></strong> is a CSS font with its size in px, <code>&#34;16px monospace&#34;</code> unless given. Its size is a cell&#39;s height, rounded down to an even number of device pixels, and a cell is half as wide.</li>
-<li><strong><code>colors</code></strong> is <code>{foreground, background}</code>, two CSS colors for what the game leaves to the page: <code>#e5e5e5</code> on <code>#000000</code> unless given.</li>
+<li><strong><code>colors</code></strong> is <code>{foreground, background}</code>, two CSS colors for what the game leaves to the page: <code>#e5e5e5</code> on <code>#000000</code> unless given. Each is taken as opaque, so <code>transparent</code>, or any color with an alpha of 0, is black.</li>
 <li><strong>It gives back <code>done</code> and <code>stop</code>.</strong> <code>done</code> is a promise of how the game ended: <code>&#34;quit&#34;</code>, or what went wrong. <code>stop()</code> ends the game.</li>
 <li><strong>One game runs on a page at a time.</strong> A second <code>glonkPlay</code> while one runs is an error.</li>
 </ul>

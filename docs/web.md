@@ -55,25 +55,18 @@ cp "$(go list -m -f '{{.Dir}}' glonk.dev)/web/glonk.js" .
 
 ## What draws it
 
-The page draws the game with [xterm.js](https://xtermjs.org), a terminal for the browser. It needs three of its files:
+`glonk.js` draws each frame itself, on a canvas of its own, with WebGL2. The page needs no other file to draw the game.
 
-| File | From the npm package |
-|---|---|
-| `xterm.js` | `@xterm/xterm`, in `lib` |
-| `xterm.css` | `@xterm/xterm`, in `css` |
-| `addon-webgl.js` | `@xterm/addon-webgl`, in `lib` |
-
-- glonk.dev uses `@xterm/xterm` 6.0.0 and `@xterm/addon-webgl` 0.19.0.
-- Load the WebGL addon. Without it xterm.js still draws the game, with faint seams through the pixel canvas.
+- **A browser without WebGL2 cannot play.** `glonkPlay` then fails and says so, before the game starts.
+- **Box drawing and block elements are drawn by rule,** so lines meet across cells and half blocks make square pixels. Every other character is drawn in the page's font, narrowed to its cell where the font draws it wider.
+- **It writes no style text into the page,** so it plays under a content security policy of `style-src 'self'`. The game itself needs `'wasm-unsafe-eval'` in `script-src`.
+- **It has been measured in Chrome.** Safari and Firefox are not measured yet.
 
 ## The page
 
-The page loads the stylesheet and four scripts, in this order, and starts the game when the player asks, here from a button:
+The page loads two scripts, in this order, and starts the game when the player asks, here from a button:
 
 ```html
-<link rel="stylesheet" href="xterm.css">
-<script src="xterm.js"></script>
-<script src="addon-webgl.js"></script>
 <script src="wasm_exec.js"></script>
 <script src="glonk.js"></script>
 <div id="game"></div>
@@ -86,15 +79,17 @@ The page loads the stylesheet and four scripts, in this order, and starts the ga
 </script>
 ```
 
-- **`glonkPlay(box, {game, cols, rows, terminal})`** starts the game in the element `box`, in `cols` by `rows` cells.
+- **`glonkPlay(box, {game, cols, rows, font, colors})`** starts the game in the element `box`, on a canvas of `cols` by `rows` cells.
 - **`game`** is the address of the build. A name that ends in `.gz` is unpacked in the page.
-- **`terminal`** is passed on to xterm.js, for the font and the colors.
+- **`font`** is a CSS font, `"16px monospace"` unless given. Its size is a cell's height, rounded down to an even number of device pixels, and a cell is half as wide.
+- **`colors`** is `{foreground, background}`, two CSS colors for what the game leaves to the page: `#e5e5e5` on `#000000` unless given.
 - **It gives back `done` and `stop`.** `done` is a promise of how the game ended: `"quit"`, or what went wrong. `stop()` ends the game.
 - **One game runs on a page at a time.** A second `glonkPlay` while one runs is an error.
 
 ## What the player gets
 
 - **The keyboard is the game's while it has the focus,** except Tab and Command. Tab leaves the game, and Command is the browser's.
+- **A press on the game gives it the keyboard,** and a drag across it selects nothing.
 - **Keys arrive with their releases,** so several can be held at once.
 - **A paste arrives as a paste,** and the pointer by the cell it is over.
 - **The wheel and the right button are the game's only while it has the keyboard,** so a visitor can still scroll the page past it.

@@ -4,6 +4,39 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- `web/glonk.js` draws each frame itself, on a WebGL2 canvas. A page loads `wasm_exec.js` and `glonk.js`, and nothing else (#183).
+- `glonkPlay` takes `font` and `colors` in place of `terminal`.
+
+### Fixed
+
+- A click and a drag over a game select nothing (#180).
+- The player writes no style into the page, so it plays under a content policy of `style-src 'self'`.
+
+### Check before upgrading
+
+- Take xterm.js, its addon and its stylesheet out of the page, and pass `font` and `colors` where `terminal` was. A browser without WebGL2 cannot play.
+
+### Measured
+
+In Chrome 157 on macOS, at a device pixel ratio of 2, with games built with glonk 0.16, xterm.js 6.0.0 and its WebGL addon against the new `glonk.js`. Frames are those drawn of those written, a second; time is the player's own, a frame:
+
+| Scene | Cells | Frames, xterm.js | Frames, glonk.js | Time, xterm.js | Time, glonk.js |
+|---|---|---|---|---|---|
+| A 3D pool table, seen from behind the ball | 200 by 66 | 47.9 of 55.1 | 58.7 of 58.7 | 7.4 ms | 0.9 ms |
+| A first-person 3D level, in play | 200 by 66 | 28.2 of 29.5 | 30.1 of 30.1 | 1.7 ms | 0.8 ms |
+| A 3D pool table, seen from behind the ball | 160 by 53 | 48.9 of 56.9 | 60 of 60 | 5.7 ms | 0.6 ms |
+| A first-person 3D level, in play | 160 by 53 | 27.7 of 29.3 | 30 of 30 | 3.3 ms | 0.5 ms |
+| A menu in many colors, with sound | 160 by 53 | 60 of 60 | 60 of 60 | 2.4 ms | 0.7 ms |
+
+- Five more scenes at 160 by 53 and 80 by 24 drew 30 frames a second with both, and took the player 0.2 to 0.5 ms a frame, against 0.5 to 1.7 ms.
+- At 200 by 66 both 3D scenes still have about 1.5 long tasks a second, from the games' own work: the player's longest piece of work there was 1.2 ms.
+- At 160 by 53, every pixel of 11 test frames equals the engine's `FrameBuffer.Image` of the same frame.
+- `glonk.js` is 22,991 bytes. xterm.js, its addon, its stylesheet and the old `glonk.js` were 749,247.
+
+Not measured: Safari, Firefox, phones.
+
 ## [0.16.3] - 2026-11-29
 
 On top of 0.16.2 this release keeps a web page's frame rate on a screen of many colors, and adds the Sound guide to the manual. Nothing in the API was removed, renamed or changed. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.16.2.

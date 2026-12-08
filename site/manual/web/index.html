@@ -101,27 +101,16 @@ cp &#34;$(go list -m -f &#39;{{.Dir}}&#39; glonk.dev)/web/glonk.js&#34; .
 <li><strong><code>glonk.js</code></strong> is the page&#39;s half of glonk. Copy it from the version of glonk the game was built with.</li>
 </ul>
 <h2 id="what-draws-it">What draws it</h2>
-<p>The page draws the game with <a href="https://xtermjs.org">xterm.js</a>, a terminal for the browser. It needs three of its files:</p>
-<table>
-<thead>
-<tr><th>File</th><th>From the npm package</th></tr>
-</thead>
-<tbody>
-<tr><td><code>xterm.js</code></td><td><code>@xterm/xterm</code>, in <code>lib</code></td></tr>
-<tr><td><code>xterm.css</code></td><td><code>@xterm/xterm</code>, in <code>css</code></td></tr>
-<tr><td><code>addon-webgl.js</code></td><td><code>@xterm/addon-webgl</code>, in <code>lib</code></td></tr>
-</tbody>
-</table>
+<p><code>glonk.js</code> draws each frame itself, on a canvas of its own, with WebGL2. The page needs no other file to draw the game.</p>
 <ul>
-<li>glonk.dev uses <code>@xterm/xterm</code> 6.0.0 and <code>@xterm/addon-webgl</code> 0.19.0.</li>
-<li>Load the WebGL addon. Without it xterm.js still draws the game, with faint seams through the pixel canvas.</li>
+<li><strong>A browser without WebGL2 cannot play.</strong> <code>glonkPlay</code> then fails and says so, before the game starts.</li>
+<li><strong>Box drawing and block elements are drawn by rule,</strong> so lines meet across cells and half blocks make square pixels. Every other character is drawn in the page&#39;s font, narrowed to its cell where the font draws it wider.</li>
+<li><strong>It writes no style text into the page,</strong> so it plays under a content security policy of <code>style-src &#39;self&#39;</code>. The game itself needs <code>&#39;wasm-unsafe-eval&#39;</code> in <code>script-src</code>.</li>
+<li><strong>It has been measured in Chrome.</strong> Safari and Firefox are not measured yet.</li>
 </ul>
 <h2 id="the-page">The page</h2>
-<p>The page loads the stylesheet and four scripts, in this order, and starts the game when the player asks, here from a button:</p>
-<pre tabindex="0" class="odd"><code>&lt;link rel=&#34;stylesheet&#34; href=&#34;xterm.css&#34;&gt;
-&lt;script src=&#34;xterm.js&#34;&gt;&lt;/script&gt;
-&lt;script src=&#34;addon-webgl.js&#34;&gt;&lt;/script&gt;
-&lt;script src=&#34;wasm_exec.js&#34;&gt;&lt;/script&gt;
+<p>The page loads two scripts, in this order, and starts the game when the player asks, here from a button:</p>
+<pre tabindex="0"><code>&lt;script src=&#34;wasm_exec.js&#34;&gt;&lt;/script&gt;
 &lt;script src=&#34;glonk.js&#34;&gt;&lt;/script&gt;
 &lt;div id=&#34;game&#34;&gt;&lt;/div&gt;
 &lt;button id=&#34;play&#34;&gt;Play&lt;/button&gt;
@@ -133,15 +122,17 @@ cp &#34;$(go list -m -f &#39;{{.Dir}}&#39; glonk.dev)/web/glonk.js&#34; .
 &lt;/script&gt;
 </code></pre>
 <ul>
-<li><strong><code>glonkPlay(box, {game, cols, rows, terminal})</code></strong> starts the game in the element <code>box</code>, in <code>cols</code> by <code>rows</code> cells.</li>
+<li><strong><code>glonkPlay(box, {game, cols, rows, font, colors})</code></strong> starts the game in the element <code>box</code>, on a canvas of <code>cols</code> by <code>rows</code> cells.</li>
 <li><strong><code>game</code></strong> is the address of the build. A name that ends in <code>.gz</code> is unpacked in the page.</li>
-<li><strong><code>terminal</code></strong> is passed on to xterm.js, for the font and the colors.</li>
+<li><strong><code>font</code></strong> is a CSS font, <code>&#34;16px monospace&#34;</code> unless given. Its size is a cell&#39;s height, rounded down to an even number of device pixels, and a cell is half as wide.</li>
+<li><strong><code>colors</code></strong> is <code>{foreground, background}</code>, two CSS colors for what the game leaves to the page: <code>#e5e5e5</code> on <code>#000000</code> unless given.</li>
 <li><strong>It gives back <code>done</code> and <code>stop</code>.</strong> <code>done</code> is a promise of how the game ended: <code>&#34;quit&#34;</code>, or what went wrong. <code>stop()</code> ends the game.</li>
 <li><strong>One game runs on a page at a time.</strong> A second <code>glonkPlay</code> while one runs is an error.</li>
 </ul>
 <h2 id="what-the-player-gets">What the player gets</h2>
 <ul>
 <li><strong>The keyboard is the game&#39;s while it has the focus,</strong> except Tab and Command. Tab leaves the game, and Command is the browser&#39;s.</li>
+<li><strong>A press on the game gives it the keyboard,</strong> and a drag across it selects nothing.</li>
 <li><strong>Keys arrive with their releases,</strong> so several can be held at once.</li>
 <li><strong>A paste arrives as a paste,</strong> and the pointer by the cell it is over.</li>
 <li><strong>The wheel and the right button are the game&#39;s only while it has the keyboard,</strong> so a visitor can still scroll the page past it.</li>

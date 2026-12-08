@@ -386,9 +386,17 @@ void main() {
         const shader = gl.createShader(type);
         gl.shaderSource(shader, source);
         gl.compileShader(shader);
+        // A lost context answers nothing, which is no failure: it is all made again once restored.
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) {
+          throw new Error(`this browser could not compile the player's shader: ${gl.getShaderInfoLog(shader)}`);
+        }
         gl.attachShader(program, shader);
+        gl.deleteShader(shader);
       }
       gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+        throw new Error(`this browser could not link the player's shaders: ${gl.getProgramInfoLog(program)}`);
+      }
       gl.useProgram(program);
       textures = [[gl.R16UI, cols, rows], [gl.RGBA8, 2 * cols, rows], [gl.RGBA8, across * w, down * h]].map(([format, tw, th], unit) => {
         const t = gl.createTexture();

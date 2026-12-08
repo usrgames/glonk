@@ -273,18 +273,10 @@ void main() {
     };
     const page = { fg: read(colors.foreground, "#e5e5e5"), bg: read(colors.background, "#000000") };
     pen.font = font;
-    const dpr = devicePixelRatio || 1, px = parseFloat(pen.font.match(/([\d.]+)px/)?.[1] ?? 16);
-    const w = Math.max(1, Math.floor(px * dpr / 2)), h = 2 * w;
-    const face = pen.font.replace(/[\d.]+px/, `${h}px`);
-    await document.fonts?.load(face).catch(() => {});
-    slot.width = w;
-    slot.height = h;
+    const base = pen.font, px = parseFloat(base.match(/([\d.]+)px/)?.[1] ?? 16);
+    await document.fonts?.load(base).catch(() => {});
 
     const canvas = document.createElement("canvas");
-    canvas.width = cols * w;
-    canvas.height = rows * h;
-    canvas.style.width = `${cols * w / dpr}px`;
-    canvas.style.height = `${rows * h / dpr}px`;
     canvas.tabIndex = 0;
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false });
     if (!gl) throw new Error("this browser has no WebGL2 to draw the game");
@@ -293,7 +285,24 @@ void main() {
     const cells = { ch: new Uint32Array(count).fill(32), fg: new Uint32Array(count), bg: new Uint32Array(count), at: new Uint8Array(count) };
     const rgba = new Uint8Array(count * 8), glyph = new Uint16Array(count);
     const most = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
-    const across = Math.max(1, Math.min(64, Math.floor(most / w))), down = Math.max(1, Math.min(Math.ceil(1024 / across), Math.floor(most / h)));
+    // A cell is whole device pixels, twice as tall as wide, from the font's size and the screen's
+    // ratio of device pixels to CSS pixels. All of it is worked out again when the ratio changes.
+    let dpr, w, h, face, across, down;
+    const measure = () => {
+      dpr = devicePixelRatio || 1;
+      w = Math.max(1, Math.floor(px * dpr / 2));
+      h = 2 * w;
+      face = base.replace(/[\d.]+px/, `${h}px`);
+      slot.width = w;
+      slot.height = h;
+      canvas.width = cols * w;
+      canvas.height = rows * h;
+      canvas.style.width = `${cols * w / dpr}px`;
+      canvas.style.height = `${rows * h / dpr}px`;
+      across = Math.max(1, Math.min(64, Math.floor(most / w)));
+      down = Math.max(1, Math.min(Math.ceil(1024 / across), Math.floor(most / h)));
+    };
+    measure();
     // Where xterm.js puts a letter: its ideographic baseline on the cell's bottom, in Firefox its bottom.
     const baseline = /Firefox/.test(navigator.userAgent) ? "bottom" : "ideographic";
     // The glyphs in the atlas, by key: a character's code, negated for bold text. Slot 0 is blank.
@@ -358,8 +367,14 @@ void main() {
       }
     };
 
+    // The program and the textures, made again on a new ratio and after a lost context.
+    let program, textures = [];
     const setup = () => {
-      const program = gl.createProgram();
+      if (program) {
+        gl.deleteProgram(program);
+        for (const t of textures) gl.deleteTexture(t);
+      }
+      program = gl.createProgram();
       for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
         const shader = gl.createShader(type);
         gl.shaderSource(shader, source);
@@ -368,12 +383,14 @@ void main() {
       }
       gl.linkProgram(program);
       gl.useProgram(program);
-      [[gl.R16UI, cols, rows], [gl.RGBA8, 2 * cols, rows], [gl.RGBA8, across * w, down * h]].forEach(([format, tw, th], unit) => {
+      textures = [[gl.R16UI, cols, rows], [gl.RGBA8, 2 * cols, rows], [gl.RGBA8, across * w, down * h]].map(([format, tw, th], unit) => {
+        const t = gl.createTexture();
         gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.bindTexture(gl.TEXTURE_2D, t);
         gl.texStorage2D(gl.TEXTURE_2D, 1, format, tw, th);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        return t;
       });
       const at = (name) => gl.getUniformLocation(program, name);
       gl.uniform1i(at("glyphs"), 0);
@@ -414,9 +431,30 @@ void main() {
     on("webglcontextlost", (e) => e.preventDefault(), false, canvas);
     on("webglcontextrestored", () => {
       if (ended) return;
+      // What the lost context made is gone with it.
+      program = undefined;
       setup();
       draw();
     }, false, canvas);
+
+    // A zoom, or a move to a screen of another ratio, makes the cells again in whole device pixels
+    // of the new ratio, starts the atlas over at their size, and draws the last frame again.
+    let ratio;
+    const rescale = () => {
+      if (ended) return;
+      measure();
+      known.clear();
+      keys.length = 1;
+      setup();
+      paint(false);
+      draw();
+      follow();
+    };
+    const follow = () => {
+      ratio = matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`);
+      ratio.addEventListener("change", rescale, { once: true });
+    };
+    follow();
 
     // Tab leaves the game and Command is the browser's: neither is the game's.
     const browsers = (e) => e.key === "Tab" || e.metaKey;
@@ -477,6 +515,7 @@ void main() {
       },
       done: (message) => {
         ended = true;
+        ratio.removeEventListener("change", rescale);
         for (const [target, type, fn, options] of listeners) target.removeEventListener(type, fn, options);
         gl.getExtension("WEBGL_lose_context")?.loseContext();
         canvas.remove();

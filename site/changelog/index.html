@@ -47,6 +47,7 @@
 <p>Contents</p>
 <ul role="list">
 <li><a href="#unreleased">Unreleased</a></li>
+<li><a href="#0170---2026-12-08">0.17.0 - 2026-12-08</a></li>
 <li><a href="#0163---2026-11-29">0.16.3 - 2026-11-29</a></li>
 <li><a href="#0162---2026-11-23">0.16.2 - 2026-11-23</a></li>
 <li><a href="#0161---2026-11-23">0.16.1 - 2026-11-23</a></li>
@@ -70,7 +71,9 @@
 </nav>
 
 <article class="text" id="text">
-<h2 id="unreleased"><a href="https://github.com/usrgames/glonk/compare/v0.16.3...HEAD">Unreleased</a></h2>
+<h2 id="unreleased"><a href="https://github.com/usrgames/glonk/compare/v0.17.0...HEAD">Unreleased</a></h2>
+<h2 id="0170---2026-12-08"><a href="https://github.com/usrgames/glonk/compare/v0.16.3...v0.17.0">0.17.0</a> - 2026-12-08</h2>
+<p>On top of 0.16.3 this release draws a game in a web page with glonk&#39;s own player, on one canvas, and no longer needs xterm.js. <code>glonkPlay</code> takes <code>font</code> and <code>colors</code> in place of <code>terminal</code>, and a game built with 0.16 plays with the new <code>glonk.js</code> unchanged. The module needs the same versions of <code>golang.org/x/sys</code> and <code>golang.org/x/term</code> as 0.16.3.</p>
 <h3 id="changed">Changed</h3>
 <ul>
 <li><code>web/glonk.js</code> draws each frame itself, on a WebGL2 canvas. A page loads <code>wasm_exec.js</code> and <code>glonk.js</code>, and nothing else (#183).</li>

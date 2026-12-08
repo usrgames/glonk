@@ -103,6 +103,10 @@ jobs:
         run: for mod in . sound; do (cd $mod && GOOS=windows go build ./...) || exit 1; done
       - name: test as a 32-bit program
         run: for mod in . sound; do (cd $mod && GOARCH=386 go test ./...) || exit 1; done
+      # The page's player, web/glonk.js, by Node's own test runner on the runner's Node, with
+      # nothing to install.
+      - name: test glonk.js
+        run: node --test web/*_test.mjs
 
   # Mistakes that go vet does not find. The version of the tool is pinned in the Makefile.
   staticcheck:

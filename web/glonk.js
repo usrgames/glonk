@@ -446,12 +446,11 @@ void main() {
     on("pointermove", (e) => call("pointer", "move", heldButton(e.buttons), ...cell(e)));
     on("pointerdown", (e) => call("pointer", "down", e.button, ...cell(e)));
     on("pointerup", (e) => call("pointer", "up", e.button, ...cell(e)));
-    // A press on the game gives it the keyboard and goes no further, so a drag selects nothing.
-    on("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      canvas.focus();
-    }, false, canvas);
+    // A press on the game gives it the keyboard. Only its mousedown's default, which would start a
+    // selection, is stopped, so a drag selects nothing and the page still hears the press: a sound
+    // library may wait for one to start its audio.
+    on("pointerdown", () => canvas.focus(), false, canvas);
+    on("mousedown", (e) => e.preventDefault(), false, canvas);
     // The wheel and the right button are the game's only while it has the keyboard, so that a visitor
     // can still scroll the page past it.
     on("wheel", (e) => {

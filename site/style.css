@@ -343,8 +343,12 @@ figcaption {
   grid-area: cap;
 }
 
+/* The game's canvas is whole device pixels a cell, so at a ratio of 1.25, 1.5 or 1.75 it is a
+   little smaller than its box: centered in it. */
 .lead .game {
   grid-area: pic;
+  display: grid;
+  place-items: center;
   width: 840px;
   height: 560px;
   overflow: hidden;

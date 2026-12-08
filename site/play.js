@@ -10,8 +10,9 @@
   const figure = document.querySelector(".lead");
   if (!figure) return;
 
-  // The game is 120 by 40 cells of 7 by 14 pixels: 840 by 560, the size of the recording it stands
-  // in for. glonk.js makes a cell as tall as the font's size and half as wide.
+  // The game is 120 by 40 cells. glonk.js makes a cell as tall as the font's size and half as wide,
+  // in whole device pixels: 7 by 14 at a whole-number ratio, so 840 by 560, the size of the
+  // recording it stands in for, and a little smaller at another, centered in that box.
   const cols = 120, rows = 40, font = '14px "Departure Mono", monospace';
   const files = {
     scripts: ["/media/play/wasm_exec.js", "/media/play/glonk.js"],

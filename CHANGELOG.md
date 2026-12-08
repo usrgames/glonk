@@ -16,7 +16,7 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ### Check before upgrading
 
-- Take xterm.js, its addon and its stylesheet out of the page, and pass `font` and `colors` where `terminal` was. A browser without WebGL2 cannot play.
+- Take xterm.js, its addon and its stylesheet out of the page, and pass `font` and `colors` where `terminal` was. `font` must give its size in px, as "16px monospace". A browser without WebGL2 cannot play.
 
 ### Measured
 

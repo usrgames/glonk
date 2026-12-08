@@ -237,6 +237,10 @@ void main() {
   color = vec4(mix(bg.rgb, fg.rgb, a), 1.0);
 }`;
 
+  // Held from a call of glonkPlay until its game ends or it fails, so that two calls at once cannot
+  // both start a game.
+  let starting = false;
+
   /**
    * Starts the game at options.game in box, an element on the page, on a canvas of cols by rows cells.
    * options.game is the URL of the build, .wasm, or .wasm.gz gzipped, which is unpacked here.
@@ -248,9 +252,18 @@ void main() {
    * It resolves once the game runs, to { done, stop }: done is a promise of how the game ended, "quit"
    * or what went wrong, and stop ends it. It rejects where the game cannot be loaded or started.
    */
-  globalThis.glonkPlay = async function glonkPlay(box, { game, cols = 80, rows = 24, font = "16px monospace", colors = {} }) {
-    if (globalThis.glonk) throw new Error("a glonk game is already running on this page");
+  globalThis.glonkPlay = async function glonkPlay(box, options) {
+    if (globalThis.glonk || starting) throw new Error("a glonk game is already running on this page");
+    starting = true;
+    try {
+      return await play(box, options);
+    } catch (err) {
+      starting = false;
+      throw err;
+    }
+  };
 
+  const play = async (box, { game, cols = 80, rows = 24, font = "16px monospace", colors = {} }) => {
     // One cell's glyph is drawn here, in white, then copied into the atlas. Its font's size in px is
     // the cell's height: a font the canvas cannot read leaves it at 10px sans-serif, so it is refused.
     const slot = document.createElement("canvas");
@@ -542,6 +555,7 @@ void main() {
         gl.getExtension("WEBGL_lose_context")?.loseContext();
         canvas.remove();
         delete globalThis.glonk;
+        starting = false;
         finish(message);
       },
     };

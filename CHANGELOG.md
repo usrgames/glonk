@@ -12,7 +12,7 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 ### Fixed
 
 - A click and a drag over a game select nothing (#180).
-- The player writes no style into the page, so it plays under a content policy of `style-src 'self'`.
+- The player writes no style text into the page, so it plays under a content policy of `style-src 'self'`.
 
 ### Check before upgrading
 

@@ -107,6 +107,10 @@ jobs:
       # nothing to install.
       - name: test glonk.js
         run: node --test web/*_test.mjs
+      # The web package as a page runs it. Go does not start there with a long environment, as a
+      # runner's may be, so it gets none.
+      - name: test web as a page runs it
+        run: GOOS=js GOARCH=wasm go test -exec "env -i $(command -v node) $(go env GOROOT)/lib/wasm/wasm_exec_node.js" ./web
 
   # Mistakes that go vet does not find. The version of the tool is pinned in the Makefile.
   staticcheck:

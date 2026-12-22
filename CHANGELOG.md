@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- `glonkPlay` also gives back `size(px)`, which changes the size of a game's letters, and of its canvas, while it runs. The grid stays as it is, so the game does not know.
+
 ### Fixed
 
 - In a web page, a game whose frame takes longer than its share of a second no longer freezes the page. The page gets a turn between any two frames, so it paints and hears every key (#195).

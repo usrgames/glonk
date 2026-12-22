@@ -126,7 +126,8 @@ cp &#34;$(go list -m -f &#39;{{.Dir}}&#39; glonk.dev)/web/glonk.js&#34; .
 <li><strong><code>game</code></strong> is the address of the build. A name that ends in <code>.gz</code> is unpacked in the page.</li>
 <li><strong><code>font</code></strong> is a CSS font with its size in px, <code>&#34;16px monospace&#34;</code> unless given. Its size is a cell&#39;s height, rounded down to an even number of device pixels, and a cell is half as wide. The canvas is drawn in whole device pixels, and where the page places it off a device pixel, the browser resamples it.</li>
 <li><strong><code>colors</code></strong> is <code>{foreground, background}</code>, two CSS colors for what the game leaves to the page: <code>#e5e5e5</code> on <code>#000000</code> unless given. Each is taken as opaque, so <code>transparent</code>, or any color with an alpha of 0, is black.</li>
-<li><strong>It gives back <code>done</code> and <code>stop</code>.</strong> <code>done</code> is a promise of how the game ended: <code>&#34;quit&#34;</code>, or what went wrong. <code>stop()</code> ends the game.</li>
+<li><strong>It gives back <code>done</code>, <code>stop</code> and <code>size</code>.</strong> <code>done</code> is a promise of how the game ended: <code>&#34;quit&#34;</code>, or what went wrong. <code>stop()</code> ends the game.</li>
+<li><strong><code>size(px)</code></strong> changes the font&#39;s size while the game runs, a positive number of CSS px, and the canvas with it. The last frame is drawn again at that size, as if the game had started at it. The grid stays <code>cols</code> by <code>rows</code>, so the game does not know. A page can give a game the whole screen this way, and take it back.</li>
 <li><strong>One game runs on a page at a time.</strong> A second <code>glonkPlay</code> while one runs is an error.</li>
 </ul>
 <h2 id="what-the-player-gets">What the player gets</h2>
@@ -142,7 +143,7 @@ cp &#34;$(go list -m -f &#39;{{.Dir}}&#39; glonk.dev)/web/glonk.js&#34; .
 <p>glonk compiles for <code>GOOS=js GOARCH=wasm</code>, and CI checks that it still does. A browser has no terminal, so <code>engine.Run</code> there needs <code>Config.Input</code>, <code>Output</code>, <code>Width</code> and <code>Height</code>. <code>web.Run</code> gives it all four: the page&#39;s keys go in, and each frame goes out to the page, at the size the page asked for.</p>
 <p>The <a href="https://pkg.go.dev/glonk.dev/web?GOOS=js&amp;GOARCH=wasm">package&#39;s documentation</a> says what the page and <code>Run</code> call on each other, for a page that does without <code>glonk.js</code>.</p>
 <h2 id="not-included">Not included</h2>
-<p>Phones and touch, and a change of size while the game runs. Sound is a module of its own: see <a href="/manual/sound/">Sound</a>.</p>
+<p>Phones and touch, and a change of <code>cols</code> and <code>rows</code> while the game runs. Sound is a module of its own: see <a href="/manual/sound/">Sound</a>.</p>
 <nav class="guides" aria-label="Guides">
 <a rel="prev" href="/manual/sound/">Before: Sound</a>
 <a href="/manual/">All guides</a>

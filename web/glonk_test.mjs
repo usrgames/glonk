@@ -190,6 +190,139 @@ test("each box drawing character has the arms Unicode names", () => {
   });
 });
 
+// Plays a game in a stand-in for the page, which draws nothing and writes down what decides the pixels:
+// the canvas's size and every call to its WebGL since the program was last made, with a copy of what the
+// call was given. Two games whose pictures are deepEqual gave the browser the same work.
+async function playStandIn(font, ratio) {
+  const calls = [], heard = [], queries = new Set();
+  let from = 0; // where in calls the program of now was made
+  const listens = (el) => Object.assign(el, {
+    on: {},
+    addEventListener: (type, fn) => { (el.on[type] ??= []).push(fn); },
+    removeEventListener: (type, fn) => { el.on[type] = el.on[type].filter((f) => f !== fn); },
+  });
+  // Every name that is not in known is a function that writes its call into log.
+  const recorder = (known, log) => new Proxy(known, {
+    get: (t, k) => (k in t ? t[k] : /^[A-Z]/.test(k) ? k : (...args) => { log.push([k, ...args.map(copy)]); return {}; }),
+  });
+  const copy = (a) => (a?.drawn ? [a.width, a.height, ...a.drawn] : ArrayBuffer.isView(a) ? [...a] : a);
+  const canvas = () => {
+    const el = listens({ style: {}, drawn: [], setAttribute() {}, focus() {}, remove() {} });
+    // A clearing of all of it starts a glyph, so drawn is how what it holds was drawn.
+    const pen = recorder({
+      clearRect: (...args) => {
+        if (args[2] === el.width && args[3] === el.height) el.drawn.length = 0;
+        else el.drawn.push(["clearRect", ...args]);
+      },
+      measureText: () => ({ width: parseFloat(pen.font.match(/([\d.]+)px/)[1]) * 0.6 }),
+      fillText: (...args) => el.drawn.push([pen.font, pen.textBaseline, ...args]),
+      getImageData: () => ({ data: [0, 0, 0, 255] }),
+    }, el.drawn);
+    const gl = recorder({
+      getParameter: () => 4096, getShaderParameter: () => true, getProgramParameter: () => true,
+      isContextLost: () => false, getExtension: () => null, createProgram: () => { from = calls.push(["createProgram"]); return {}; },
+    }, calls);
+    el.getContext = (kind) => (kind === "2d" ? pen : gl);
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, width: parseFloat(el.style.width), height: parseFloat(el.style.height) });
+    return el;
+  };
+  let shown;
+  const box = listens({ hasAttribute: () => false, contains: () => true, append: (el) => { shown = el; } });
+  const page = vm.createContext({
+    document: { createElement: canvas }, navigator: { userAgent: "" }, location: { href: "http://page.invalid/" },
+    devicePixelRatio: ratio, URL, Response, Go: class { run() {} },
+    fetch: async () => new Response(""), WebAssembly: { instantiate: async () => ({}) },
+    matchMedia: () => {
+      const q = { addEventListener: (_, fn) => { q.fn = fn; queries.add(q); }, removeEventListener: () => queries.delete(q) };
+      return q;
+    },
+  });
+  vm.runInContext(source, page);
+  const f = fixture("codes");
+  const game = await page.glonkPlay(box, { game: "game.wasm", cols: f.cols, rows: f.rows, font });
+  page.glonk.pointer = (...args) => heard.push(args);
+  page.glonk.frame(bytes(f), bytes(f).length);
+  return {
+    game, page, queries,
+    count: (name) => calls.filter(([called]) => called === name).length,
+    picture: () => structuredClone({ width: shown.width, height: shown.height, style: shown.style, calls: calls.slice(from) }),
+    zoom: (to) => {
+      page.devicePixelRatio = to;
+      for (const q of [...queries]) { queries.delete(q); q.fn(); } // each is asked to be told once
+    },
+    // The cell the game hears of for a pointer in the middle of cell col, row.
+    point: (col, row) => {
+      const { width, height } = shown.getBoundingClientRect();
+      for (const fn of box.on.pointermove) fn({ clientX: (col + 0.5) * width / f.cols, clientY: (row + 0.5) * height / f.rows, buttons: 0 });
+      return heard.pop().slice(2);
+    },
+  };
+}
+
+test("a game given another size is drawn as one started at it", async () => {
+  for (const ratio of [1, 2]) {
+    const p = await playStandIn("16px X", ratio);
+    for (const px of [24, 11.5, 0.1, 40, 16]) {
+      p.game.size(px);
+      const want = (await playStandIn(`${px}px X`, ratio)).picture();
+      assert.ok(want.calls.some(([name]) => name === "drawArrays"));
+      assert.deepEqual(p.picture(), want, `${px}px at a ratio of ${ratio}`);
+      assert.deepEqual(p.point(7, 3), [7, 3]);
+    }
+  }
+});
+
+test("a size that makes the same cells draws nothing, and a zoom after it is of that size", async () => {
+  const p = await playStandIn("24px X", 1);
+  p.game.size(25); // 12 pixels wide, as 24px is, and at a ratio of 2 they are 25 and 24
+  assert.equal(p.count("createProgram"), 1);
+  assert.deepEqual(p.picture(), (await playStandIn("25px X", 1)).picture());
+  p.zoom(2);
+  assert.deepEqual(p.picture(), (await playStandIn("25px X", 2)).picture());
+  // A size may come before the browser tells of a new ratio, with cells as wide as they were.
+  p.page.devicePixelRatio = 1;
+  p.game.size(50);
+  assert.deepEqual(p.picture(), (await playStandIn("50px X", 1)).picture());
+});
+
+test("a change of size or a zoom deletes what the last one made", async () => {
+  const p = await playStandIn("16px X", 1);
+  const held = () => ["Program", "Shader", "Texture"].map((kind) => p.count(`create${kind}`) - p.count(`delete${kind}`));
+  for (const px of [24, 11.5, 40, 16]) {
+    p.game.size(px);
+    assert.deepEqual(held(), [1, 0, 3], `${px}px`);
+  }
+  p.zoom(2);
+  assert.deepEqual(held(), [1, 0, 3]);
+  assert.equal(p.count("createProgram"), 6);
+});
+
+test("a zoom after a change of size keeps the size, and no change of size adds a listener", async () => {
+  const p = await playStandIn("16px X", 1);
+  for (const px of [20, 30, 24]) p.game.size(px);
+  assert.equal(p.queries.size, 1);
+  p.zoom(2);
+  assert.equal(p.queries.size, 1);
+  assert.deepEqual(p.picture(), (await playStandIn("24px X", 2)).picture());
+});
+
+test("a size that is no size is refused, and the size it has or a game that ended draws nothing", async () => {
+  const p = await playStandIn("16px X", 1);
+  p.game.size(24);
+  const before = p.picture(), made = p.count("createProgram");
+  p.game.size(24);
+  for (const px of [0, -16, NaN, Infinity, "32", "32px", undefined, null]) {
+    assert.throws(() => p.game.size(px), /^Error: the size must be a positive number of px/, String(px));
+  }
+  assert.deepEqual(p.picture(), before);
+  p.page.glonk.done("quit");
+  p.game.size(32);
+  p.game.size("32");
+  assert.deepEqual(p.picture(), before);
+  assert.equal(p.count("createProgram"), made);
+  assert.equal(await p.game.done, "quit");
+});
+
 test("glonk.js writes no style text, asks no other site and stays small", () => {
   const refused = [
     "<style", 'createElement("style"', "setAttribute(\"style\"", "cssText", "innerHTML", "insertRule",

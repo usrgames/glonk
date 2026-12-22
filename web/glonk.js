@@ -249,8 +249,10 @@ void main() {
    * drawing and block elements, which are drawn by rule. options.colors gives { foreground,
    * background }, CSS colors for what the game leaves to the page.
    *
-   * It resolves once the game runs, to { done, stop }: done is a promise of how the game ended, "quit"
-   * or what went wrong, and stop ends it. It rejects where the game cannot be loaded or started.
+   * It resolves once the game runs, to { done, stop, size }: done is a promise of how the game ended,
+   * "quit" or what went wrong, stop ends it, and size(px) makes the font px tall, a positive number, and
+   * the canvas with it: the grid and the game stay as they are. It rejects where the game cannot be
+   * loaded or started.
    */
   globalThis.glonkPlay = async function glonkPlay(box, options) {
     if (globalThis.glonk || starting) throw new Error("a glonk game is already running on this page");
@@ -272,7 +274,8 @@ void main() {
     pen.font = "1px glonk-unread";
     const unread = pen.font;
     pen.font = font;
-    const base = pen.font, px = parseFloat(base.match(/([\d.]+)px/)?.[1]);
+    const base = pen.font;
+    let px = parseFloat(base.match(/([\d.]+)px/)?.[1]);
     if (base === unread || !(px > 0) || px !== parseFloat(String(font).match(/([\d.]+)px/i)?.[1])) {
       throw new Error(`the font must be a CSS font with its size in px, as "16px monospace", not ${JSON.stringify(font)}`);
     }
@@ -315,11 +318,12 @@ void main() {
     const rgba = new Uint8Array(count * 8), glyph = new Uint16Array(count);
     const most = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
     // A cell is whole device pixels, twice as tall as wide, from the font's size and the screen's
-    // ratio of device pixels to CSS pixels. All of it is worked out again when the ratio changes.
+    // ratio of device pixels to CSS pixels. All of it is worked out again when either changes.
     let dpr, w, h, face, boldFace, across, down;
+    const cellWidth = () => Math.max(1, Math.floor(px * (devicePixelRatio || 1) / 2));
     const measure = () => {
       dpr = devicePixelRatio || 1;
-      w = Math.max(1, Math.floor(px * dpr / 2));
+      w = cellWidth();
       h = 2 * w;
       face = base.replace(/[\d.]+px/, `${h}px`);
       boldFace = bold.replace(/[\d.]+px/, `${h}px`);
@@ -399,7 +403,7 @@ void main() {
       }
     };
 
-    // The program and the textures, made again on a new ratio and after a lost context.
+    // The program and the textures, made again on a new ratio or size and after a lost context.
     let program, textures = [];
     const setup = () => {
       if (program) {
@@ -477,17 +481,32 @@ void main() {
       draw();
     }, false, canvas);
 
-    // A zoom, or a move to a screen of another ratio, makes the cells again in whole device pixels
-    // of the new ratio, starts the atlas over at their size, and draws the last frame again.
-    let ratio;
-    const rescale = () => {
-      if (ended) return;
+    // Makes the cells again for the font's size and the ratio of now, starts the atlas over at their
+    // size, and draws the last frame again.
+    const remake = () => {
       measure();
       known.clear();
       keys.length = 1;
       setup();
       paint(false);
       draw();
+    };
+    const size = (to) => {
+      if (ended) return;
+      if (!(Number.isFinite(to) && to > 0)) {
+        throw new Error(`the size must be a positive number of px, as 16, not ${typeof to === "string" ? JSON.stringify(to) : to}`);
+      }
+      px = to;
+      // Everything drawn comes from the cell and the ratio, and a small change of size often changes neither.
+      if (cellWidth() !== w || (devicePixelRatio || 1) !== dpr) remake();
+    };
+
+    // A zoom, or a move to a screen of another ratio, makes the cells again in whole device pixels
+    // of the new ratio.
+    let ratio;
+    const rescale = () => {
+      if (ended) return;
+      remake();
       follow();
     };
     const follow = () => {
@@ -573,6 +592,6 @@ void main() {
     };
     go.run(instance); // never settles: the game's Run does not return
     canvas.focus({ preventScroll: true });
-    return { done, stop: () => call("stop") };
+    return { done, stop: () => call("stop"), size };
   };
 })();

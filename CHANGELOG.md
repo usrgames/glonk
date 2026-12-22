@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
+On top of 0.17.0 this release lets a web page change the size of a running game's letters, and keeps a page alive under a game whose frames run long. Nothing was removed, renamed or changed. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.17.0.
+
 ### Added
 
 - `glonkPlay` also gives back `size(px)`, which changes the size of a game's letters, and of its canvas, while it runs. The grid stays as it is, so the game does not know.
@@ -429,7 +433,8 @@ The first release. The API is pre-1.0 and may still change. The README lists the
 - Three example programs (`bounce2d`, `cube3d` and a model `viewer`), runnable examples in the package documentation, fuzz tests for the parsers, rasterizers and clipping, and a test that keeps the documentation complete.
 - Continuous integration (format, vet and race tests on Linux and macOS for Go 1.26 and 1.27, cross-compilation, 32-bit tests), Dependabot, a security policy and contributing notes.
 
-[Unreleased]: https://github.com/usrgames/glonk/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/usrgames/glonk/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/usrgames/glonk/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/usrgames/glonk/compare/v0.16.3...v0.17.0
 [0.16.3]: https://github.com/usrgames/glonk/compare/v0.16.2...v0.16.3
 [0.16.2]: https://github.com/usrgames/glonk/compare/v0.16.1...v0.16.2

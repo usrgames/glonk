@@ -326,7 +326,8 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	// them and said that size is asked for them.
 	pixels := answers.pixels && answers.cellW > 0 && answers.cellH > 0
 
-	ticker := time.NewTicker(time.Second / time.Duration(cfg.FPS))
+	period := time.Second / time.Duration(cfg.FPS)
+	ticker := time.NewTicker(period)
 	defer ticker.Stop()
 
 	last := time.Now()
@@ -402,11 +403,15 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	}
 
 	dynamic := cfg.Width == 0 || cfg.Height == 0
+	tick := ticker.C
+	var turn <-chan struct{} // in a browser, set while the page has its turn and no frame may start
 	for {
 		select {
 		case <-runCtx.Done():
 			return ctx.Err() // nil when only a quit signal ended it
-		case now := <-ticker.C:
+		case <-turn:
+			tick, turn = ticker.C, nil
+		case now := <-tick:
 			// select picks at random among what is ready, so a tick can win over a
 			// run that has ended.
 			if runCtx.Err() != nil {
@@ -468,6 +473,9 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 			writeTime := m.lap()
 			if receiver != nil {
 				receiver.Stats(Stats{FPS: m.rate(dt), Update: updateTime, Draw: drawTime, Write: writeTime, Bytes: pres.bytes})
+			}
+			if turn = pageTurn(now, period); turn != nil {
+				tick = nil
 			}
 		case b, ok := <-input:
 			if !ok {

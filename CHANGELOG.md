@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+
+- In a web page, a game whose frame takes longer than its share of a second no longer freezes the page. The page gets a turn between any two frames, so it paints and hears every key (#195).
+
 ## [0.17.0] - 2026-12-08
 
 On top of 0.16.3 this release draws a game in a web page with glonk's own player, on one canvas, and no longer needs xterm.js. `glonkPlay` takes `font` and `colors` in place of `terminal`, and a game built with 0.16 plays with the new `glonk.js` unchanged. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.16.3.

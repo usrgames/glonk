@@ -19,6 +19,7 @@ glonk is built to work in most terminals. This guide says what it needs from one
 - **Focus reporting:** everything drawn again when the window comes back to the front.
 - **The decimal mouse mode, 1006:** the mouse, when `Config.Mouse` asks for it.
 - **The pointer in pixels, mode 1016:** the pointer finer than a cell.
+- **Pictures, by the kitty graphics protocol:** a pixel canvas finer than half blocks. See [below](#pictures-under-the-characters).
 - **Synchronized updates:** each frame shown all at once. A terminal without them ignores the request.
 
 Which terminals were tried:
@@ -37,6 +38,17 @@ Which terminals were tried:
 - **Apple's Terminal does not set `COLORTERM`,** and keeps the 256-color look.
 - **`engine.Probe`** says before a game starts whether there is a terminal at all, whether it has true color and reports key releases, and its size.
 
+## Pictures under the characters
+
+A game that asks for [finer pixels](pixels.md#finer-pixels) gets them in a terminal that can lay a picture under the characters. The characters stay letters.
+
+- **It is on in Ghostty only, so far.** `Run` asks it at the start whether it shows pictures, and a yes turns it on.
+- **It is off over SSH, in tmux or screen, and with 256 colors.** There, and in every other terminal, `SetDetail` gives 1 and the canvas is half blocks.
+- **Every pixel has a sharp edge.** The picture is drawn at the size of the terminal's own cells. Where a cell does not divide evenly, some pixels are one screen pixel larger than others.
+- **Two cases are a little soft,** because the terminal has to stretch the picture: a window of more than 8 million screen pixels, and a terminal that does not say how large its cells are.
+- **A palette color in a picture is glonk's own RGB for it,** not the one of the player's theme.
+- **Nothing is left behind.** The picture goes when the run ends, with Ctrl+Z, and when a frame has none. Other programs' pictures in the window stay.
+
 ## Apple's Terminal and half blocks
 
 Apple's Terminal draws a faint line along the edges of half blocks, since its block characters fall a little short of the cell. glonk detects it, and `Compose` draws solid cells there instead: no line, and a picture a pixel blockier. `Canvas.Seamless` overrides the choice, for one inside tmux, which hides the variable glonk reads.
@@ -49,7 +61,7 @@ Apple's Terminal draws a faint line along the edges of half blocks, since its bl
 
 ## What glonk sends
 
-Each frame sends only the cells that changed since the frame before, as one update. A screen that does not change sends nothing. Over ssh, the bytes a frame takes decide whether a game is playable: [Frame numbers](first-game.md#frame-numbers) says how to see them.
+Each frame sends only the cells that changed since the frame before, as one update. A picture goes in tiles of 16 by 8 cells, and only those that changed. A screen that does not change sends nothing. Over ssh, the bytes a frame takes decide whether a game is playable: [Frame numbers](first-game.md#frame-numbers) says how to see them.
 
 ## Something wrong
 

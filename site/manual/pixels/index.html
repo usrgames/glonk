@@ -222,9 +222,9 @@ func coin() *bitmap.Bitmap {
 <li><code>examples/world</code> has a coin in its panel, drawn this way.</li>
 </ul>
 <h2 id="finer-pixels">Finer pixels</h2>
-<p>A web page can show a picture under the characters, so there a canvas can have more pixels than half blocks draw. <code>SetDetail</code> asks for them:</p>
+<p>A web page can show a picture under the characters, and so can some terminals. There a canvas can have more pixels than half blocks draw. <code>SetDetail</code> asks for them:</p>
 <pre tabindex="0" class="odd"><code>	canvas := fb.Canvas()
-	n := float64(canvas.SetDetail(2)) // 2 here and in a web page, 1 in a terminal
+	n := float64(canvas.SetDetail(2)) // 2 where a picture can be shown, or else 1
 	canvas.FillDisc(5*n, 4*n, 3.5*n, engine.RGB(255, 200, 0))
 	canvas.Compose()
 
@@ -252,7 +252,7 @@ func coin() *bitmap.Bitmap {
 	// ....................
 </code></pre>
 <ul>
-<li><strong><code>SetDetail(n)</code></strong> asks for <code>n</code> pixels across a cell and <code>2n</code> down, up to 4, and returns how many it got. That is <code>n</code> in a <a href="/manual/web/">web page</a> and 1 in a terminal.</li>
+<li><strong><code>SetDetail(n)</code></strong> asks for <code>n</code> pixels across a cell and <code>2n</code> down, up to 4, and returns how many it got. That is <code>n</code> in a <a href="/manual/web/">web page</a> and in <a href="/manual/terminals/#pictures-under-the-characters">Ghostty</a>, and 1 in every other terminal.</li>
 <li><strong>Ask at the top of every <code>Draw</code>.</strong> It does nothing when nothing changes, and empties the canvas when something does.</li>
 <li><strong>Draw by what you got.</strong> Sizes are in pixels, so a circle of radius 5 is half as big at a detail of 2. Work from <code>Width</code>, <code>Height</code> and <code>Detail</code>. A mesh needs nothing: it comes out in the same place, and finer.</li>
 <li><strong>A cell with a pixel becomes a blank one whose <code>Background</code> is the pixels.</strong> A letter set with that <code>Background</code> stands on them. A filled panel, a label and a cell with another background hide them.</li>

@@ -178,11 +178,11 @@ The canvas is under every cell, so a filled panel drawn after a picture covers i
 
 ## Finer pixels
 
-A web page can show a picture under the characters, so there a canvas can have more pixels than half blocks draw. `SetDetail` asks for them:
+A web page can show a picture under the characters, and so can some terminals. There a canvas can have more pixels than half blocks draw. `SetDetail` asks for them:
 
 ```go
 	canvas := fb.Canvas()
-	n := float64(canvas.SetDetail(2)) // 2 here and in a web page, 1 in a terminal
+	n := float64(canvas.SetDetail(2)) // 2 where a picture can be shown, or else 1
 	canvas.FillDisc(5*n, 4*n, 3.5*n, engine.RGB(255, 200, 0))
 	canvas.Compose()
 
@@ -210,7 +210,7 @@ A web page can show a picture under the characters, so there a canvas can have m
 	// ....................
 ```
 
-- **`SetDetail(n)`** asks for `n` pixels across a cell and `2n` down, up to 4, and returns how many it got. That is `n` in a [web page](web.md) and 1 in a terminal.
+- **`SetDetail(n)`** asks for `n` pixels across a cell and `2n` down, up to 4, and returns how many it got. That is `n` in a [web page](web.md) and in [Ghostty](terminals.md#pictures-under-the-characters), and 1 in every other terminal.
 - **Ask at the top of every `Draw`.** It does nothing when nothing changes, and empties the canvas when something does.
 - **Draw by what you got.** Sizes are in pixels, so a circle of radius 5 is half as big at a detail of 2. Work from `Width`, `Height` and `Detail`. A mesh needs nothing: it comes out in the same place, and finer.
 - **A cell with a pixel becomes a blank one whose `Background` is the pixels.** A letter set with that `Background` stands on them. A filled panel, a label and a cell with another background hide them.

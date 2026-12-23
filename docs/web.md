@@ -64,7 +64,7 @@ cp "$(go list -m -f '{{.Dir}}' glonk.dev)/web/glonk.js" .
 
 ## A picture under the characters
 
-In a page the pixel canvas can be finer than half blocks. `glonk.js` draws the canvas as a picture, and the characters over it:
+In a page the pixel canvas can be finer than half blocks, as it can in [some terminals](terminals.md#pictures-under-the-characters). `glonk.js` draws the canvas as a picture, and the characters over it:
 
 - **The game asks,** with [`Canvas.SetDetail`](pixels.md#finer-pixels). The page needs nothing but the `glonk.js` of the same version.
 - **With an older `glonk.js`** the game gets a detail of 1, the half blocks it had, and plays on. An older game plays with a newer `glonk.js` as it did.

@@ -4,6 +4,27 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- `Canvas.SetDetail` gives finer pixels in a terminal too, where it can show a picture under the characters: in Ghostty, with true color, and not over SSH nor in tmux or screen (#202). `Run` asks the terminal at the start, with the kitty graphics protocol, and any other terminal gets a detail of 1, as before. See [Pictures under the characters](docs/terminals.md#pictures-under-the-characters).
+
+### Check before upgrading
+
+- A game that already asks for finer pixels now gets them in Ghostty, where it got 1. Play it there once: what is drawn by a fixed number of pixels comes out smaller, as in a web page, and a finer canvas takes longer to draw.
+- In every other terminal, and for a game that asks for none, the frames are the same bytes as before. In Ghostty the question at the start is longer.
+
+### Measured
+
+At 160 by 53 cells of 16 by 34 screen pixels, on an M1 Max busy with other work, so a quiet one is no slower. The time is what `Run` takes to put a frame together and send it, without the game's own drawing:
+
+| Frame | Half blocks | A detail of 2 |
+|---|---|---|
+| The whole picture moves | 0.08 ms, 26 KB | 1.2 ms, 151 KB |
+| A small part of it moves | 0.01 ms, 0.5 KB | 0.3 ms, 10 KB |
+| Nothing moves | 0.01 ms, nothing sent | 0.2 ms, nothing sent |
+
+Not measured: the time Ghostty itself takes to show a picture.
+
 ## [0.19.0] - 2026-12-23
 
 On top of 0.18.0 this release lets a game draw finer pixels in a web page, up to 4 across a cell and 8 down. Nothing was removed or renamed, and one thing changed: `engine.Config` can no longer be compared with `==`. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.18.0.

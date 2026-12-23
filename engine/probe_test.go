@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"maps"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -50,7 +52,7 @@ func parseProbeReply(b []byte) (kitty, done bool) {
 
 // probeKitty is probe asking the kitty question alone.
 func probeKitty(in <-chan []byte, w io.Writer, timeout time.Duration) (bool, []byte, error) {
-	a, typed, err := probe(in, w, timeout, true, false)
+	a, typed, err := probe(in, w, timeout, true, false, false)
 	return a.kitty, typed, err
 }
 
@@ -311,17 +313,19 @@ func TestReadProbeAnswersAboutTheMouse(t *testing.T) {
 // The probe asks only what it is asked to, and reads the mouse answers split across reads.
 func TestProbeAsksWhatItIsAsked(t *testing.T) {
 	for _, tt := range []struct {
-		name            string
-		askKitty, mouse bool
-		want            string
+		name                      string
+		askKitty, mouse, pictures bool
+		want                      string
 	}{
-		{"the keyboard", true, false, "\x1b[?u\x1b[c"},
-		{"the mouse", false, true, "\x1b[?1016$p\x1b[16t\x1b[c"},
-		{"both", true, true, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c"},
+		{"the keyboard", true, false, false, "\x1b[?u\x1b[c"},
+		{"the mouse", false, true, false, "\x1b[?1016$p\x1b[16t\x1b[c"},
+		{"both", true, true, false, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c"},
+		{"pictures", false, false, true, "\x1b[16t\x1b_Ga=q,t=d,f=24,s=1,v=1,i=1735158529;AAAA\x1b\\\x1b[c"},
+		{"everything", true, true, true, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b_Ga=q,t=d,f=24,s=1,v=1,i=1735158529;AAAA\x1b\\\x1b[c"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
-			if _, _, err := probe(feed("\x1b[?6c"), &out, time.Second, tt.askKitty, tt.mouse); err != nil {
+			if _, _, err := probe(feed("\x1b[?6c"), &out, time.Second, tt.askKitty, tt.mouse, tt.pictures); err != nil {
 				t.Fatal(err)
 			}
 			if out.String() != tt.want {
@@ -329,8 +333,75 @@ func TestProbeAsksWhatItIsAsked(t *testing.T) {
 			}
 		})
 	}
-	a, typed, err := probe(feed("x\x1b[?101", "6;2$y\x1b[6;3", "4;16t\x1b[?62c"), &bytes.Buffer{}, time.Second, false, true)
+	a, typed, err := probe(feed("x\x1b[?101", "6;2$y\x1b[6;3", "4;16t\x1b[?62c"), &bytes.Buffer{}, time.Second, false, true, false)
 	if err != nil || !a.pixels || a.cellW != 16 || a.cellH != 34 || string(typed) != "x" {
 		t.Errorf("wanted the split answers read and x kept, got %+v, %q, %v", a, typed, err)
+	}
+}
+
+// yesPictures is what a terminal that shows pictures answers.
+const yesPictures = "\x1b_Gi=1735158529;OK\x1b\\"
+
+func TestReadProbeAnswersAboutPictures(t *testing.T) {
+	if queryImage != strconv.Itoa(firstImage) {
+		t.Errorf("wanted the question to use the number of our first image, %d, got %s", firstImage, queryImage)
+	}
+	for _, tt := range []struct {
+		name, in       string
+		pictures, done bool
+		typed          string
+	}{
+		{"yes", yesPictures + "\x1b[?62c", true, true, ""},
+		{"yes, with all else and keys", "a\x1b[?0u\x1b[6;34;16tb" + yesPictures + "c\x1b[?62;22;52cd", true, true, "abcd"},
+		{"yes, and more fields", "\x1b_Gi=1735158529,p=1;OK\x1b\\\x1b[?62c", true, true, ""},
+		{"yes, and more about another", yesPictures + "\x1b_Gi=3;ENOENT:\x1b\\\x1b[?62c", true, true, ""},
+		{"no", "\x1b_Gi=1735158529;ENOTSUPPORTED:no\x1b\\\x1b[?62c", false, true, ""},
+		{"about another image", "\x1b_Gi=17351585290;OK\x1b\\\x1b[?62c", false, true, ""},
+		{"no answer", "\x1b[?62c", false, true, ""},
+		{"cut off", "x\x1b_Gi=1735158529;OK\x1b", false, false, "x\x1b_Gi=1735158529;OK\x1b"},
+		{"broken off", "\x1b_Gi=1735158529;OK\x1b[?62c", false, true, "\x1b_Gi=1735158529;OK"},
+		{"Alt and an underscore", "\x1b_\x1b[?62c", false, true, "\x1b_"},
+	} {
+		a, done := readProbeAnswers([]byte(tt.in))
+		if a.pictures != tt.pictures || done != tt.done {
+			t.Errorf("%s: wanted pictures %v and done %v, got %v and %v", tt.name, tt.pictures, tt.done, a.pictures, done)
+		}
+		if got := string(stripProbeReplies([]byte(tt.in))); got != tt.typed {
+			t.Errorf("%s: wanted %q left as typed, got %q", tt.name, tt.typed, got)
+		}
+	}
+}
+
+func TestMayShowPictures(t *testing.T) {
+	ghostty := map[string]string{"TERM": "xterm-ghostty", "TERM_PROGRAM": "ghostty"}
+	for _, tt := range []struct {
+		name string
+		base map[string]string
+		set  [2]string
+		want bool
+	}{
+		{"Ghostty", ghostty, [2]string{}, true},
+		{"by its TERM alone", nil, [2]string{"TERM", "xterm-ghostty"}, true},
+		{"by its program alone", nil, [2]string{"TERM_PROGRAM", "Ghostty"}, true},
+		{"nothing", nil, [2]string{}, false},
+		{"another", nil, [2]string{"TERM_PROGRAM", "Apple_Terminal"}, false},
+		{"another that takes the protocol", nil, [2]string{"TERM", "xterm-kitty"}, false},
+		{"over SSH", ghostty, [2]string{"SSH_CONNECTION", "1.2.3.4 5 6.7.8.9 22"}, false},
+		{"over SSH, by its client", ghostty, [2]string{"SSH_CLIENT", "1.2.3.4 5 22"}, false},
+		{"over SSH, by its terminal", ghostty, [2]string{"SSH_TTY", "/dev/pts/1"}, false},
+		{"in tmux", ghostty, [2]string{"TMUX", "/tmp/tmux-501/default,1,0"}, false},
+		{"in tmux, by its TERM", ghostty, [2]string{"TERM", "tmux-256color"}, false},
+		{"in tmux, by its program", ghostty, [2]string{"TERM_PROGRAM", "tmux"}, false},
+		{"in screen", ghostty, [2]string{"STY", "123.pts-0.host"}, false},
+		{"in screen, by its TERM", ghostty, [2]string{"TERM", "screen.xterm-256color"}, false},
+	} {
+		env := maps.Clone(tt.base)
+		if env == nil {
+			env = map[string]string{}
+		}
+		env[tt.set[0]] = tt.set[1]
+		if got := mayShowPictures(func(name string) string { return env[name] }); got != tt.want {
+			t.Errorf("%s: wanted %v, got %v", tt.name, tt.want, got)
+		}
 	}
 }

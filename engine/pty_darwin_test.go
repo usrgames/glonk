@@ -17,6 +17,9 @@ const getTermios = unix.TIOCGETA
 // a window size, so the slave reports 0 by 0.
 func openPty(t *testing.T) (master, slave *os.File) {
 	t.Helper()
+	// Not the terminal that runs the tests, which Run would ask for pictures if it is one that shows them.
+	t.Setenv("TERM_PROGRAM", "")
+	t.Setenv("TERM", "xterm-256color")
 	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY, 0)
 	if err != nil {
 		t.Skipf("no pseudo-terminals here: %v", err)

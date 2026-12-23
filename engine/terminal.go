@@ -124,7 +124,7 @@ func (t *terminal) EnableMousePixels() error {
 	return sb.Flush(t.out)
 }
 
-// AskCellSize asks the size of a cell in pixels again, for a window whose font may have changed.
+// AskCellSize asks the size of a cell in pixels again, for a window whose font or screen may have changed.
 func (t *terminal) AskCellSize() error {
 	if t.headless {
 		return nil
@@ -180,4 +180,14 @@ func (t *terminal) Size() (int, int, error) {
 		return t.w, t.h, nil
 	}
 	return term.GetSize(t.sizeFd)
+}
+
+// windowSize is everything the terminal says of the size of its window: columns, rows and pixels.
+func (t *terminal) windowSize() (size [4]int) {
+	if t.headless {
+		return size
+	}
+	size[0], size[1], _ = t.Size()
+	size[2], size[3] = windowPixels(t.sizeFd)
+	return size
 }

@@ -348,8 +348,8 @@ func TestRunMouseInPixelsWhereTheTerminalHasThem(t *testing.T) {
 	}
 }
 
-// A terminal takes no pictures, so its canvas has two pixels to a cell whatever is asked, though a program
-// hands the same Config, with its Picture, to both.
+// A terminal that shows no pictures has two pixels to a cell on its canvas whatever is asked, though a program
+// hands the same Config, with its Picture, to it and to a page.
 func TestRunOnATerminalHasADetailOfOne(t *testing.T) {
 	master, slave := openPty(t)
 	collect(master)

@@ -11,6 +11,9 @@ func readInput(f *os.File) (<-chan []byte, func()) {
 	return readBlocking(f)
 }
 
+// windowPixels is 0 by 0 where there is no such call.
+func windowPixels(int) (w, h int) { return 0, 0 }
+
 // suspendSupported is false: there is no job control to hand the program to.
 const suspendSupported = false
 

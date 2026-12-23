@@ -107,7 +107,8 @@ type Config struct {
 	// frame a cell that shows it has the default background. The colors are exact, whatever Colors says.
 	// The bytes are Run's, good until Picture returns, and Stats does not count them.
 	//
-	// nil means that the output shows characters alone. On a terminal Picture is not used.
+	// nil means that the output shows characters alone. On a terminal Picture is not used: Run finds out by
+	// itself whether it shows pictures.
 	Picture func(rgba []byte, width, height int)
 }
 
@@ -234,6 +235,12 @@ func handle(action inputAction, suspend func() error) (done bool, err error) {
 // again after the window changes size, after Ctrl-Z, after a failed write, and when
 // the terminal reports that its window came back to the front.
 //
+// A canvas with a detail above 1 (Canvas.SetDetail) goes to a terminal that shows pictures as a picture under
+// the characters, in the same update and only where it changed. Run asks for that at the start, with the kitty
+// graphics protocol, in Ghostty with true color, and not over SSH nor in tmux or screen; no other terminal is
+// asked, and what it gets stays the same. The images are Run's own, and it deletes them whenever it hands the
+// terminal back.
+//
 // Because only changes are sent, text that something else writes to the terminal
 // while Run is running (a Println, a log line) is not wiped by the next frame: it
 // stays until those cells change or the screen is drawn again. Log to a file instead.
@@ -301,7 +308,8 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 		return err
 	}
 
-	nfb.textOnly = !tty.headless || cfg.Picture == nil
+	nfb.textOnly = !tty.headless || cfg.Picture == nil // a terminal may still say it shows pictures
+	trueColor := cfg.Colors.useTrueColor(tty.headless, os.Getenv)
 
 	// From here a quit signal must reach the deferred Teardown, not kill the process
 	// with the terminal still taken over.
@@ -323,8 +331,9 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	exact := tty.headless && !cfg.LegacyKeys
 	var typed []byte // keys pressed while the probe waited
 	var answers probeAnswers
-	if askKitty, askMouse := !cfg.LegacyKeys, cfg.Mouse; !tty.headless && (askKitty || askMouse) {
-		answers, typed, err = probe(input, tty.out, probeTimeout, askKitty, askMouse)
+	askPictures := !tty.headless && trueColor && mayShowPictures(os.Getenv)
+	if askKitty, askMouse := !cfg.LegacyKeys, cfg.Mouse; !tty.headless && (askKitty || askMouse || askPictures) {
+		answers, typed, err = probe(input, tty.out, probeTimeout, askKitty, askMouse, askPictures)
 		if err != nil {
 			return err
 		}
@@ -338,6 +347,9 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	// Pixel reports need the size of a cell to say which cell the pointer is in, so only a terminal that has
 	// them and said that size is asked for them.
 	pixels := answers.pixels && answers.cellW > 0 && answers.cellH > 0
+	if askPictures && answers.pictures {
+		tty.tiles, nfb.textOnly = &tiles{}, false
+	}
 
 	period := time.Second / time.Duration(cfg.FPS)
 	ticker := time.NewTicker(period)
@@ -348,14 +360,20 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	in := newInput(exact)
 	keys := newInputFeed(in)
 	keys.canSuspend = tty.canSuspend()
+	keys.parser.pictures = askPictures // the answer can also come after the probe gave up on it
 	defer keys.stop()
 
 	// Only the cells that changed are sent to a terminal; to anything else every
 	// frame goes whole.
-	pres := newPresenter(!tty.headless, cfg.Colors.useTrueColor(tty.headless, os.Getenv))
+	pres := newPresenter(!tty.headless, trueColor)
+	pres.tiles = tty.tiles
 	if tty.headless {
 		pres.picture = cfg.Picture
 	}
+	if tty.tiles != nil {
+		in.setCellSize(answers.cellW, answers.cellH) // the mouse keeps it, and hears when it changes
+	}
+	askedFor := tty.windowSize() // the window that the size of a cell was asked for
 
 	// suspend hands the terminal back, stops the process until the shell continues
 	// it, then takes the terminal over again.
@@ -469,6 +487,16 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 				}
 			}
 
+			if tty.tiles.any() {
+				// The picture is drawn at the size of a cell, which a zoomed font or another screen changes.
+				if size := tty.windowSize(); size != askedFor {
+					askedFor = size
+					if err := tty.AskCellSize(); err != nil {
+						return err
+					}
+				}
+			}
+
 			in.beginFrame(now)
 			m.start()
 			if err := game.Update(dt, in); err != nil {
@@ -482,6 +510,9 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 			nfb.Clear()
 			game.Draw(nfb)
 			drawTime := m.lap()
+			if tty.tiles != nil {
+				tty.tiles.cellW, tty.tiles.cellH = in.mouse.cellW, in.mouse.cellH
+			}
 			// A fixed-size frame can be larger than the window: show the part that fits.
 			if err := pres.present(tty.out, nfb, shownW, shownH); err != nil {
 				return err

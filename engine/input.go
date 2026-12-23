@@ -272,7 +272,7 @@ type inputFeed struct {
 	parser     keyParser
 	in         *Input
 	wait       time.Duration
-	pasteWait  time.Duration // how long a paste may stall, where wait is for an unfinished sequence
+	pasteWait  time.Duration // how long a paste or an answer may stall, where wait is for an unfinished sequence
 	timer      *time.Timer
 	canSuspend bool // whether Ctrl-Z may stop the program
 	refresh    bool // the window came back to the front since refreshNeeded was last asked
@@ -293,7 +293,7 @@ func (f *inputFeed) feed(chunk []byte, now time.Time) inputAction {
 	f.stop()
 	if f.parser.Pending() {
 		wait := f.wait
-		if f.parser.Pasting() {
+		if f.parser.Pasting() || f.parser.Answering() {
 			wait = f.pasteWait
 		}
 		f.timer.Reset(wait)
@@ -316,7 +316,7 @@ func (f *inputFeed) expire(now time.Time) inputAction {
 // after a gap in which releases and the rest of a sequence were lost.
 func (f *inputFeed) reset() {
 	f.stop()
-	f.parser = keyParser{pixels: f.parser.pixels}
+	f.parser = keyParser{pixels: f.parser.pixels, pictures: f.parser.pictures}
 	f.in.releaseAll()
 }
 

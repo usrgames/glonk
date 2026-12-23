@@ -222,7 +222,10 @@ func parseEvents(b []byte) []keyEvent {
 // ESC followed by a key is an Alt chord (Alt+x arrives as ESC x). Games do not get
 // chords, and reading them as Escape then x would make Alt+anything press Escape,
 // so they are dropped, as the kitty protocol path already does.
-func parse(b []byte, final, pixels bool) (events []keyEvent, consumed int) {
+//
+// With pictures an answer about a picture, which a terminal can send late, is dropped whole. Elsewhere its
+// first two bytes are Alt and an underscore, as they are from any keyboard.
+func parse(b []byte, final, pixels, pictures bool) (events []keyEvent, consumed int) {
 	press := func(k Key) { events = append(events, keyEvent{key: k, kind: kindPress}) }
 
 	i := 0
@@ -300,6 +303,16 @@ func parse(b []byte, final, pixels bool) (events []keyEvent, consumed int) {
 				press(KeyEscape) // the first of two; the second is read next
 				i++
 
+			case pictures && answerLen(b[i:]) > 0:
+				i += answerLen(b[i:])
+
+			case pictures && answerLen(b[i:]) < 0 && (!final || len(b)-i >= len(graphicsSeq)):
+				if !final {
+					return events, i
+				}
+				events = append(events, keyEvent{key: KeyUnknown, kind: kindReset})
+				i = len(b)
+
 			default: // Alt chord: ESC and a key
 				r, size := rune(next), 1
 				if next >= utf8.RuneSelf {
@@ -372,7 +385,8 @@ type keyParser struct {
 	hold    []byte // the last bytes of it, which may be the start of the end marker
 	scan    []byte // room to look at hold and the next read together
 
-	pixels bool // pointer reports are in pixels (mode 1016), not cells
+	pixels   bool // pointer reports are in pixels (mode 1016), not cells
+	pictures bool // the terminal was asked about pictures, so an answer can arrive
 }
 
 // Feed decodes the next piece of input after whatever was left over from the last.
@@ -394,7 +408,7 @@ func (p *keyParser) Feed(b []byte) []keyEvent {
 			events = append(events, keyEvent{key: KeyUnknown, kind: kindPaste, text: p.take()})
 		}
 
-		keys, n := parse(data, false, p.pixels)
+		keys, n := parse(data, false, p.pixels, p.pictures)
 		if k := len(keys); k > 0 && keys[k-1].kind == kindPasteStart {
 			events = append(events, keys[:k-1]...)
 			p.inPaste = true
@@ -422,6 +436,12 @@ func (p *keyParser) Pending() bool {
 	return len(p.pending) > 0 || p.inPaste
 }
 
+// Answering reports whether the start of an answer about a picture is held: no key is that, so there is no
+// hurry to read it as one.
+func (p *keyParser) Answering() bool {
+	return p.pictures && len(p.pending) >= len(graphicsSeq) && answerLen(p.pending) < 0
+}
+
 // Pasting reports whether a paste is being collected.
 func (p *keyParser) Pasting() bool {
 	return p.inPaste
@@ -435,7 +455,7 @@ func (p *keyParser) Flush() []keyEvent {
 		p.addPaste(p.hold) // what might have begun the end marker is text after all
 		events = append(events, keyEvent{key: KeyUnknown, kind: kindPaste, text: p.take()})
 	}
-	keys, _ := parse(p.pending, true, p.pixels)
+	keys, _ := parse(p.pending, true, p.pixels, p.pictures)
 	p.pending = p.pending[:0]
 	if events == nil {
 		return keys

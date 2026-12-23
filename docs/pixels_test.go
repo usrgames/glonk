@@ -151,7 +151,7 @@ func Example_finerPixels() {
 	fb, _ := engine.NewFrameBuffer(10, 4)
 
 	canvas := fb.Canvas()
-	n := float64(canvas.SetDetail(2)) // 2 here and in a web page, 1 in a terminal
+	n := float64(canvas.SetDetail(2)) // 2 where a picture can be shown, or else 1
 	canvas.FillDisc(5*n, 4*n, 3.5*n, engine.RGB(255, 200, 0))
 	canvas.Compose()
 

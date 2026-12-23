@@ -110,7 +110,7 @@ cp &#34;$(go list -m -f &#39;{{.Dir}}&#39; glonk.dev)/web/glonk.js&#34; .
 <li><strong>It has been measured in Chrome.</strong> Safari and Firefox are not measured yet.</li>
 </ul>
 <h2 id="a-picture-under-the-characters">A picture under the characters</h2>
-<p>In a page the pixel canvas can be finer than half blocks. <code>glonk.js</code> draws the canvas as a picture, and the characters over it:</p>
+<p>In a page the pixel canvas can be finer than half blocks, as it can in <a href="/manual/terminals/#pictures-under-the-characters">some terminals</a>. <code>glonk.js</code> draws the canvas as a picture, and the characters over it:</p>
 <ul>
 <li><strong>The game asks,</strong> with <a href="/manual/pixels/#finer-pixels"><code>Canvas.SetDetail</code></a>. The page needs nothing but the <code>glonk.js</code> of the same version.</li>
 <li><strong>With an older <code>glonk.js</code></strong> the game gets a detail of 1, the half blocks it had, and plays on. An older game plays with a newer <code>glonk.js</code> as it did.</li>

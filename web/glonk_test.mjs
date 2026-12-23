@@ -290,10 +290,10 @@ test("a change of size or a zoom deletes what the last one made", async () => {
   const held = () => ["Program", "Shader", "Texture"].map((kind) => p.count(`create${kind}`) - p.count(`delete${kind}`));
   for (const px of [24, 11.5, 40, 16]) {
     p.game.size(px);
-    assert.deepEqual(held(), [1, 0, 3], `${px}px`);
+    assert.deepEqual(held(), [1, 0, 4], `${px}px`);
   }
   p.zoom(2);
-  assert.deepEqual(held(), [1, 0, 3]);
+  assert.deepEqual(held(), [1, 0, 4]);
   assert.equal(p.count("createProgram"), 6);
 });
 
@@ -321,6 +321,59 @@ test("a size that is no size is refused, and the size it has or a game that ende
   assert.deepEqual(p.picture(), before);
   assert.equal(p.count("createProgram"), made);
   assert.equal(await p.game.done, "quit");
+});
+
+test("a picture is drawn under the frame that comes next, and under no other", async () => {
+  const p = await playStandIn("16px X", 1), f = fixture("codes"), g = p.page.glonk;
+  const wide = 2 * f.cols, tall = 4 * f.rows, rgba = Uint8Array.from({ length: 4 * wide * tall }, (_, i) => i % 251);
+  const sent = [...rgba];
+  const uploads = () => p.picture().calls.filter(([name]) => name === "texSubImage2D").slice(-3);
+  // Each cell's own background has an alpha that says what the shader draws there.
+  const alphas = (call) => Array.from({ length: f.cols * f.rows }, (_, i) => call.at(-1)[8 * i + 7]);
+  const opaque = Array(f.cols * f.rows).fill(255);
+  const under = f.cells.reduce((all, _, i) => {
+    if (i % 4 === 0) all.push(f.cells[i + 2] || f.cells[i + 3] & 8 ? 255 : f.cells[i + 3] & 2 ? 128 : 0);
+    return all;
+  }, []);
+  for (const alpha of [0, 128, 255]) assert.ok(under.includes(alpha), `no cell of the frame has an alpha of ${alpha}`);
+
+  assert.deepEqual(alphas(uploads().at(-1)), opaque);
+  g.picture(rgba, wide, tall);
+  rgba.fill(7); // the game's to use again
+  const before = p.count("drawArrays");
+  g.frame(bytes(f), bytes(f).length);
+  const [, colors, picture] = uploads();
+  assert.deepEqual(alphas(colors), under);
+  assert.deepEqual(picture.slice(5, 7), [wide, tall]);
+  assert.deepEqual(picture.at(-1), sent);
+  assert.equal(p.count("drawArrays"), before + 1);
+
+  p.game.size(30); // draws the frame again, with its picture
+  assert.deepEqual(uploads().at(-1).at(-1), sent);
+  p.page.document.hidden = true; // neither is taken
+  g.picture(rgba, wide, tall);
+  g.frame(bytes(f), bytes(f).length);
+  p.page.document.hidden = false;
+  p.game.size(16);
+  assert.deepEqual(uploads().at(-1).at(-1), sent);
+
+  g.frame(bytes(f), bytes(f).length);
+  assert.deepEqual(alphas(uploads().at(-1)), opaque);
+  p.game.size(30);
+  assert.equal(uploads().at(-1).at(-1).length, 8 * f.cols * f.rows);
+});
+
+test("a picture of another size takes the place of the last one", async () => {
+  const p = await playStandIn("16px X", 1), f = fixture("codes");
+  for (const n of [2, 4, 3, 2, 2]) {
+    p.page.glonk.picture(new Uint8Array(4 * n * f.cols * 2 * n * f.rows).fill(n), n * f.cols, 2 * n * f.rows);
+    p.page.glonk.frame(bytes(f), bytes(f).length);
+    const { calls } = p.picture();
+    assert.deepEqual(calls.filter(([name]) => name === "texStorage2D").at(-1).slice(-2), [n * f.cols, 2 * n * f.rows]);
+    assert.deepEqual(calls.filter(([name]) => name === "texSubImage2D").at(-1).at(-1).length, 8 * n * n * f.cols * f.rows);
+    assert.equal(p.count("createTexture") - p.count("deleteTexture"), 4);
+  }
+  assert.equal(p.count("createTexture"), 4 + 4); // and none where the size is the last one's
 });
 
 test("glonk.js writes no style text, asks no other site and stays small", () => {

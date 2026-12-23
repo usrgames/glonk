@@ -1,6 +1,8 @@
 package web
 
 import (
+	"fmt"
+	"maps"
 	"syscall/js"
 	"testing"
 	"time"
@@ -27,12 +29,20 @@ func (g busyGame) Draw(*engine.FrameBuffer) {}
 // how it did. A game that starves the page ends itself, so nothing here waits on a timer.
 func playInPage(t *testing.T, game engine.Game, fps int) string {
 	t.Helper()
+	return playInPageWith(t, game, fps, nil)
+}
+
+// playInPageWith is playInPage for a page with more in its object than every one has.
+func playInPageWith(t *testing.T, game engine.Game, fps int, more map[string]any) string {
+	t.Helper()
 	ended := make(chan string, 1)
 	frame := js.FuncOf(func(js.Value, []js.Value) any { return nil })
 	done := js.FuncOf(func(_ js.Value, a []js.Value) any { ended <- a[0].String(); return nil })
 	defer frame.Release()
 	defer done.Release()
-	js.Global().Set("glonk", map[string]any{"cols": 4, "rows": 2, "frame": frame, "done": done})
+	page := map[string]any{"cols": 4, "rows": 2, "frame": frame, "done": done}
+	maps.Copy(page, more)
+	js.Global().Set("glonk", page)
 	defer js.Global().Delete("glonk")
 	go Run(game, fps) // never returns
 	return <-ended
@@ -110,5 +120,67 @@ func TestShortFramesKeepTheirRateAndGiveNoTurn(t *testing.T) {
 	}
 	if turns > frames/2 {
 		t.Errorf("wanted no turn passed after a frame in time, got %d in %d frames", turns, frames)
+	}
+}
+
+// fineGame asks for a finer canvas and puts a picture down in every other frame, one pixel of it empty.
+type fineGame struct{ frames, detail int }
+
+func (g *fineGame) Update(float64, *engine.Input) error {
+	if g.frames == 4 {
+		return engine.ErrQuit
+	}
+	return nil
+}
+
+func (g *fineGame) Draw(fb *engine.FrameBuffer) {
+	c := fb.Canvas()
+	g.detail = c.SetDetail(2)
+	if g.frames++; g.frames%2 == 1 {
+		c.FillRect(0, 0, c.Width(), c.Height(), engine.RGB(uint8(g.frames), 20, 30))
+		c.Set(1, 0, engine.Color{})
+		c.Compose()
+	}
+}
+
+// A page that has picture is called with it before the frame, for a frame that has one. A page without it, an
+// older glonk.js, gets the half blocks it always got.
+func TestThePageGetsAPictureOnlyIfItTakesOne(t *testing.T) {
+	var heard []string
+	picture := js.FuncOf(func(_ js.Value, a []js.Value) any {
+		rgba := make([]byte, a[0].Length())
+		js.CopyBytesToGo(rgba, a[0])
+		heard = append(heard, fmt.Sprint("picture ", a[1].Int(), " ", a[2].Int(), " ", len(rgba), " ", rgba[:12]))
+		return nil
+	})
+	defer picture.Release()
+	frame := js.FuncOf(func(js.Value, []js.Value) any { heard = append(heard, "frame"); return nil })
+	defer frame.Release()
+
+	for _, tt := range []struct {
+		name    string
+		picture any
+		detail  int
+		want    []string
+	}{
+		{"a page with picture", picture, 2, []string{
+			"picture 8 8 256 [1 20 30 255 0 0 0 0 1 20 30 255]", "frame", "frame",
+			"picture 8 8 256 [3 20 30 255 0 0 0 0 3 20 30 255]", "frame", "frame",
+		}},
+		{"a page without", nil, 1, []string{"frame", "frame", "frame", "frame"}},
+		{"a page with something else of that name", "yes", 1, []string{"frame", "frame", "frame", "frame"}},
+	} {
+		heard = nil
+		more := map[string]any{"frame": frame}
+		if tt.picture != nil {
+			more["picture"] = tt.picture
+		}
+		g := &fineGame{}
+		if how := playInPageWith(t, g, 60, more); how != "quit" {
+			t.Fatalf("%s: wanted the game to quit, it ended with %q", tt.name, how)
+		}
+		if g.detail != tt.detail || fmt.Sprint(heard) != fmt.Sprint(tt.want) {
+			t.Errorf("%s: wanted a detail of %d and %v, got %d and %v", tt.name, tt.detail, tt.want, g.detail, heard)
+		}
 	}
 }

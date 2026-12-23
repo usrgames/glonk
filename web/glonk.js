@@ -217,13 +217,14 @@ void main() {
   gl_Position = vec4(float(gl_VertexID & 1) * 2.0 - 1.0, float(gl_VertexID >> 1) * 2.0 - 1.0, 0.0, 1.0);
 }`;
   // Each pixel finds its cell, the cell's two colors and glyph, and its own spot in the glyph, which
-  // is white: its coverage mixes the background into the foreground.
+  // is white: its coverage mixes the background into the foreground. A background that is not opaque has
+  // the picture over it, the pixel of it under this one's middle, and at half its letter is dim.
   const FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
 uniform highp usampler2D glyphs;
-uniform sampler2D colors, atlas;
-uniform ivec2 cell, line;
+uniform sampler2D colors, atlas, picture;
+uniform ivec2 cell, line, whole;
 uniform int height, across;
 out vec4 color;
 void main() {
@@ -234,6 +235,11 @@ void main() {
   int g = int(texelFetch(glyphs, c, 0).r);
   float a = texelFetch(atlas, ivec2(g % across, g / across) * cell + at, 0).a;
   if (fg.a > 0.5 && at.y >= line.x && at.y < line.y) a = 1.0;
+  if (bg.a < 0.9) {
+    vec4 under = texelFetch(picture, (2 * p + 1) * textureSize(picture, 0) / (2 * whole), 0);
+    bg.rgb = mix(bg.rgb, under.rgb, under.a);
+    if (bg.a > 0.1) a *= 0.5;
+  }
   color = vec4(mix(bg.rgb, fg.rgb, a), 1.0);
 }`;
 
@@ -376,19 +382,26 @@ void main() {
       return g;
     };
 
+    // The picture under the last frame, if it had one: its size in pixels, and four bytes each. A fresh one
+    // came for the next frame.
+    let pictured = false, fresh = false, wide = 1, tall = 1, picture = new Uint8Array(4);
+
     // Turns the cells into the two textures' data. A frame with more glyphs than the atlas holds
     // starts the atlas over, once.
     const paint = (again) => {
       const { ch, fg, bg, at } = cells;
-      let pf = -1, pb = -1, pa = -1, f = 0, k = 0, u = false, lc = -1, lb = -1, lg = 0;
+      let pf = -1, pb = -1, pa = -1, f = 0, k = 0, u = false, solid = 255, lc = -1, lb = -1, lg = 0;
       for (let i = 0; i < count; i++) {
         if (fg[i] !== pf || bg[i] !== pb || at[i] !== pa) {
           pf = fg[i]; pb = bg[i]; pa = at[i];
-          [f, k, u] = look(pf, pb, pa, page.fg, page.bg);
+          // The page's own background has the picture over it, and the shader dims a letter there.
+          const under = pictured && pb === 0 && !(pa & 8);
+          [f, k, u] = look(pf, pb, under ? pa & ~2 : pa, page.fg, page.bg);
+          solid = !under ? 255 : pa & 2 ? 128 : 0;
         }
         const o = i * 8;
         rgba[o] = f >> 16; rgba[o + 1] = f >> 8; rgba[o + 2] = f; rgba[o + 3] = u ? 255 : 0;
-        rgba[o + 4] = k >> 16; rgba[o + 5] = k >> 8; rgba[o + 6] = k; rgba[o + 7] = 255;
+        rgba[o + 4] = k >> 16; rgba[o + 5] = k >> 8; rgba[o + 6] = k; rgba[o + 7] = solid;
         if (ch[i] !== lc || (pa & 1) !== lb) {
           lc = ch[i]; lb = pa & 1;
           lg = glyphOf(lc, lb);
@@ -405,6 +418,15 @@ void main() {
 
     // The program and the textures, made again on a new ratio or size and after a lost context.
     let program, textures = [];
+    const texture = (unit, format, tw, th) => {
+      const t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, tw, th);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      return t;
+    };
     const setup = () => {
       if (program) {
         gl.deleteProgram(program);
@@ -427,19 +449,14 @@ void main() {
         throw new Error(`this browser could not link the player's shaders: ${gl.getProgramInfoLog(program)}`);
       }
       gl.useProgram(program);
-      textures = [[gl.R16UI, cols, rows], [gl.RGBA8, 2 * cols, rows], [gl.RGBA8, across * w, down * h]].map(([format, tw, th], unit) => {
-        const t = gl.createTexture();
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, t);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, format, tw, th);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        return t;
-      });
+      textures = [[gl.R16UI, cols, rows], [gl.RGBA8, 2 * cols, rows], [gl.RGBA8, across * w, down * h], [gl.RGBA8, wide, tall]]
+        .map(([format, tw, th], unit) => texture(unit, format, tw, th));
       const at = (name) => gl.getUniformLocation(program, name);
       gl.uniform1i(at("glyphs"), 0);
       gl.uniform1i(at("colors"), 1);
       gl.uniform1i(at("atlas"), 2);
+      gl.uniform1i(at("picture"), 3);
+      gl.uniform2i(at("whole"), canvas.width, canvas.height);
       gl.uniform2i(at("cell"), w, h);
       // Underlined as xterm.js draws it: a line a font size over 15 thick, its thickness above the bottom.
       const thick = Math.max(1, Math.floor(h / 15));
@@ -456,6 +473,10 @@ void main() {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RED_INTEGER, gl.UNSIGNED_SHORT, glyph);
       gl.activeTexture(gl.TEXTURE1);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2 * cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      if (pictured) {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
     setup();
@@ -571,10 +592,23 @@ void main() {
     const done = new Promise((resolve) => { finish = resolve; });
     globalThis.glonk = {
       cols, rows,
+      // The picture under the frame that comes next, kept for when that is drawn again.
+      picture: (buf, pw, ph) => {
+        if (document.hidden) return;
+        if (pw !== wide || ph !== tall) {
+          picture = new Uint8Array(4 * pw * ph);
+          gl.deleteTexture(textures[3]);
+          textures[3] = texture(3, gl.RGBA8, wide = pw, tall = ph);
+        }
+        picture.set(buf.subarray(0, picture.length));
+        fresh = true;
+      },
       // A hidden tab draws nothing. Each frame comes whole, so the first one after it shows again
       // draws all of it.
       frame: (buf, n) => {
         if (document.hidden) return;
+        pictured = fresh;
+        fresh = false;
         parse(buf.subarray(0, n), cols, rows, cells);
         paint(false);
         draw();

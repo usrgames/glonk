@@ -4,7 +4,7 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
-## [0.19.0] - 2026-12-22
+## [0.19.0] - 2026-12-23
 
 On top of 0.18.0 this release lets a game draw finer pixels in a web page, up to 4 across a cell and 8 down. Nothing was removed or renamed, and one thing changed: `engine.Config` can no longer be compared with `==`. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.18.0.
 

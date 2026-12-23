@@ -40,7 +40,8 @@ type Sprite struct {
 	// background or an attribute (Reverse, Underline) shows something, so it is not a hole.
 	//
 	// On a cell that Canvas.Compose wrote, only the background is kept: the pixel above it
-	// is lost, so do not overlay sprites on half-block pixels.
+	// is lost, so do not overlay sprites on half-block pixels. The finer pixels of a canvas with
+	// a detail above 1 (engine.Canvas.SetDetail) are all kept.
 	Overlay bool
 }
 

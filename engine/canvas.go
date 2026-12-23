@@ -3,6 +3,7 @@ package engine
 import (
 	"math"
 	"os"
+	"slices"
 )
 
 // Block characters for pixel pairs. The upper half block paints the top half of a
@@ -25,6 +26,10 @@ const (
 // FrameBuffer.DrawLineDepth, FrameBuffer.SetDepth) is hidden behind the pixels where
 // they are nearer. ComposeRect puts down only a part of it, over cells that are already
 // in the frame, for a picture inside a filled panel.
+//
+// SetDetail cuts a cell into more pixels, up to 4 across and 8 down, where the output can show a picture
+// under the characters, as a web page can. Everything that is said of two pixels to a cell is said of a
+// detail of 1, which is what a canvas has until then.
 type Canvas struct {
 	// Seamless makes Compose draw solid cells only, with no half-block characters.
 	// Some terminals draw those characters a little short of the cell and leave a
@@ -32,9 +37,11 @@ type Canvas struct {
 	// a line, at the price of silhouettes that are a pixel blockier. It starts out
 	// true under Apple's Terminal (TERM_PROGRAM=Apple_Terminal) and false elsewhere;
 	// set it yourself to override, for instance inside tmux, which hides that variable.
+	// Above a detail of 1 there are no half blocks, and it does nothing (see SetDetail).
 	Seamless bool
 
 	fb            *FrameBuffer
+	detail        int // pixels across a cell
 	width, height int
 	pixels        []Color
 	depth         []float64
@@ -50,6 +57,7 @@ func newCanvas(fb *FrameBuffer) *Canvas {
 	c := &Canvas{
 		Seamless: terminalLeavesSeams(),
 		fb:       fb,
+		detail:   1,
 		width:    fb.width,
 		height:   fb.height * 2,
 		pixels:   make([]Color, fb.width*fb.height*2),
@@ -68,12 +76,49 @@ func (fb *FrameBuffer) Canvas() *Canvas {
 	return fb.canvas
 }
 
-// Width returns the number of pixel columns, the same as the FrameBuffer's.
+// SetDetail asks for n pixels across a cell and 2n down, and returns how many it got. n is held to 1 to 4,
+// and 1 is what a Canvas starts with, the half blocks of any terminal. Above 1 the pixels are finer than
+// characters can show, so Compose puts them down as a picture under the characters, which only some
+// outputs can show. It gets n in a web page (see glonk.dev/web), in a headless Run with Config.Picture and
+// in a frame made with NewFrameBuffer, for Image to draw, and 1 in any other Run, a terminal's among them.
+//
+// A change of detail gives the canvas a new Width and Height and empties it. Asked for what it has it does
+// nothing, so a game may ask at the top of every Draw. It is kept when the window changes size.
+//
+// Everything that draws on a Canvas draws in its pixels: a shape or a bitmap of a fixed size comes out n
+// times smaller, and a mesh, or a point that mesh.Camera.ProjectPixels places, is where it was, n times
+// finer. Input.MousePixels counts pixels of a detail of 1, so multiply it by n.
+//
+// What was put down stays, so a frame can hold two details, a scene at 2 and a logo at 1. It has one
+// picture, though, at the last detail above 1 that was put down: what is there already at another one is
+// made again at that, by the nearest pixel.
+func (c *Canvas) SetDetail(n int) int {
+	n = min(max(n, 1), maxDetail)
+	if c.fb.textOnly {
+		n = 1
+	}
+	if n != c.detail {
+		c.detail, c.width, c.height = n, c.fb.width*n, 2*c.fb.height*n
+		size := c.width * c.height
+		c.pixels = slices.Grow(c.pixels[:0], size)[:size]
+		c.depth = slices.Grow(c.depth[:0], size)[:size]
+		c.Clear()
+	}
+	return n
+}
+
+// Detail returns the number of pixels across a cell, 1 unless SetDetail got more. There are twice as many
+// down.
+func (c *Canvas) Detail() int {
+	return c.detail
+}
+
+// Width returns the number of pixel columns, the FrameBuffer's times Detail.
 func (c *Canvas) Width() int {
 	return c.width
 }
 
-// Height returns the number of pixel rows, twice the FrameBuffer's.
+// Height returns the number of pixel rows, twice the FrameBuffer's times Detail.
 func (c *Canvas) Height() int {
 	return c.height
 }
@@ -264,8 +309,20 @@ func (c *Canvas) FillTriangleOver(x0, y0, z0, x1, y1, z1, x2, y2, z2 float64, ov
 //
 // To put down only a part of the canvas, over cells that are already in the frame, see
 // ComposeRect.
+//
+// Above a detail of 1 (see SetDetail) a cell with a pixel becomes a blank one that shows its pixels, as a
+// Background of its own kind. What keeps the Background keeps the picture: a letter set over it by hand
+// with the cell's Background, or by an overlay of the sprite package, stands on it. What replaces the cell
+// hides the picture there. Reverse, or a color made from the Background by Mix, Shade or fog, has the mean
+// of the cell's pixels, one flat color. A cell copied to another place, as when a game shakes or scrolls its
+// frame, leaves its pixels behind: it shows the ones put down in the new place, or the mean of its own where
+// none were. The canvas can be cleared and drawn on again: what was put down stays until the frame is cleared.
 func (c *Canvas) Compose() {
 	fb := c.fb
+	if c.detail > 1 {
+		c.composeFine(0, 0, fb.width, fb.height, false)
+		return
+	}
 	for row := range fb.height {
 		for x := range fb.width {
 			topIdx, bottomIdx := (2*row)*c.width+x, (2*row+1)*c.width+x

@@ -17,7 +17,9 @@ type FrameBuffer struct {
 	width, height int
 	frame         []Cell
 	depth         []float64
-	canvas        *Canvas // created on first use by Canvas
+	canvas        *Canvas  // created on first use by Canvas
+	picture       *picture // created by the first Compose at a detail above 1
+	textOnly      bool     // the output takes no pictures, so the Canvas has a detail of 1
 }
 
 func (fb *FrameBuffer) inBounds(x, y int) bool {
@@ -42,15 +44,17 @@ func NewFrameBuffer(w, h int) (*FrameBuffer, error) {
 }
 
 // resized returns a blank FrameBuffer of w x h cells that carries over the settings
-// of fb, namely Canvas.Seamless if the game has used the canvas. Run uses it when
+// of fb, namely the canvas's Seamless and detail if the game has used one. Run uses it when
 // the window changes size, so a game's setting is not lost with the old frame.
 func (fb *FrameBuffer) resized(w, h int) (*FrameBuffer, error) {
 	out, err := NewFrameBuffer(w, h)
 	if err != nil {
 		return nil, err
 	}
+	out.textOnly = fb.textOnly
 	if fb.canvas != nil {
 		out.Canvas().Seamless = fb.canvas.Seamless
+		out.canvas.SetDetail(fb.canvas.detail)
 	}
 	return out, nil
 }
@@ -64,6 +68,9 @@ func (fb *FrameBuffer) Clear() {
 	}
 	if fb.canvas != nil {
 		fb.canvas.Clear()
+	}
+	if fb.picture != nil {
+		clear(fb.picture.laid)
 	}
 }
 

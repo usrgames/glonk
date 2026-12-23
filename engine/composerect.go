@@ -28,6 +28,10 @@ import "math"
 // Compose: infinite for a pixel drawn with Set after a Clear, so depth-tested drawing afterwards lands
 // on top. The canvas itself is not changed, so Compose, called later, puts the whole of it down again.
 //
+// Above a detail of 1 (see Canvas.SetDetail) it is the same, with more pixels to a cell: a cell the
+// rectangle touches is put down whole unless all of its pixels are empty, and an empty one shows what the cell
+// showed in its place, the picture that was put down before or the color of that half of the cell.
+//
 // The canvas must hold only what is to be put down. Where it also holds a scene that Compose has
 // already put down, Clear it first and draw the picture on the empty canvas:
 //
@@ -44,6 +48,10 @@ func (c *Canvas) ComposeRect(x, y, w, h int) {
 	}
 
 	fb := c.fb
+	if n := c.detail; n > 1 {
+		c.composeFine(x0/n, y0/(2*n), (x1-1)/n+1, (y1-1)/(2*n)+1, true)
+		return
+	}
 	for row := y0 / 2; row <= (y1-1)/2; row++ {
 		for cx := x0; cx < x1; cx++ {
 			topIdx, bottomIdx := (2*row)*c.width+cx, (2*row+1)*c.width+cx
@@ -73,12 +81,18 @@ func (c *Canvas) ComposeRect(x, y, w, h int) {
 			}
 
 			// An empty pixel is what the cell showed in its place.
-			shownTop, shownBottom := cellHalves(fb.frame[cellIdx])
-			if top.IsDefault() {
-				top = shownTop
-			}
-			if bottom.IsDefault() {
-				bottom = shownBottom
+			if top.IsDefault() || bottom.IsDefault() {
+				shownTop, shownBottom := fb.halves(cellIdx)
+				if top.IsDefault() {
+					top = shownTop
+				}
+				if bottom.IsDefault() {
+					bottom = shownBottom
+				}
+				if top.kind() == colorPicture { // which only a Background shows
+					fb.frame[cellIdx] = Cell{Character: lowerHalfBlock, Foreground: bottom, Background: top}
+					continue
+				}
 			}
 			fb.frame[cellIdx] = halfBlockCell(top, bottom)
 		}

@@ -3,6 +3,7 @@ package engine
 import (
 	"image"
 	"image/color"
+	"slices"
 )
 
 // maxImagePixels is the most pixels Image makes a picture of, the limit Decode has for a picture
@@ -13,7 +14,8 @@ const maxImagePixels = 1 << 22
 // colors.
 type ImageOptions struct {
 	// Scale is how many pixels of the picture make one pixel of a Canvas, across and down. A
-	// Scale below 1 counts as 1.
+	// Scale below 1 counts as 1. It is counted for a detail of 1 (see Canvas.SetDetail), so a
+	// frame drawn at a detail of n comes out pixel for pixel at a Scale of n.
 	Scale int
 
 	// Colors says whether an RGB color is drawn exactly or as the nearest of the palette colors 16
@@ -47,6 +49,11 @@ type ImageOptions struct {
 // half of the cell, which shows where text is and in what color but not what it says; use
 // [FrameBuffer.String] for that. Reverse swaps a cell's colors; Bold, Dim and Underline are not
 // drawn. Every pixel is opaque.
+//
+// A cell with the pixels of a Canvas whose detail n is above 1 (see Canvas.SetDetail) shows them in place
+// of its background, each Scale/n across and down, and an empty one as the default background. Where n does
+// not divide Scale, a pixel of the image is the canvas's pixel under its middle, so some come out one wider
+// than others, and at a Scale below n some are left out.
 //
 // With Text, from a Scale of 6, a printable ASCII character is its letter instead, Scale/6 times the
 // font's 5 by 7 pixels, in the middle of the cell, rounded up and to the left. A wide or control
@@ -120,7 +127,33 @@ func (fb *FrameBuffer) Image(opts ImageOptions) *image.RGBA {
 			}
 		}
 	}
+	if fb.picture != nil {
+		fb.drawPicture(img, pen, scale, opts.Text)
+	}
 	return img
+}
+
+// drawPicture draws the frame's picture into its image, behind the characters of the cells that show it: each
+// pixel of the image is the one of the picture that is under its middle.
+func (fb *FrameBuffer) drawPicture(img *image.RGBA, pen imagePen, scale int, text bool) {
+	// Where the characters are, by an image of them alone. It is drawn again here, and not with the cells,
+	// so that a frame with no picture pays nothing.
+	alone := &FrameBuffer{width: fb.width, height: fb.height, frame: slices.Clone(fb.frame)}
+	for i := range alone.frame {
+		alone.frame[i].Foreground, alone.frame[i].Background = RGB(255, 255, 255), RGB(0, 0, 0)
+	}
+	characters := alone.Image(ImageOptions{Scale: scale, Text: text})
+
+	p := fb.picture
+	n := p.detail
+	for y := range img.Rect.Dy() {
+		row := p.pixels[nearestPixel(y, scale, n)*fb.width*n:][:fb.width*n]
+		for x := range img.Rect.Dx() {
+			if fb.showsPicture(y/(2*scale)*fb.width+x/scale) && characters.RGBAAt(x, y).R == 0 {
+				img.SetRGBA(x, y, pen.rgba(row[nearestPixel(x, scale, n)], pen.bg))
+			}
+		}
+	}
 }
 
 // fillRect sets the pixels from (x0, y0) up to, not including, (x1, y1) to c.
@@ -157,7 +190,7 @@ func exactRGBA(c Color, def color.RGBA) color.RGBA {
 
 // rgba is what c looks like, def where c is the default color.
 func (p imagePen) rgba(c Color, def color.RGBA) color.RGBA {
-	if p.palette && c.kind() == colorRGB {
+	if p.palette && c.kind() >= colorRGB {
 		r, g, b := c.RGB()
 		c = Palette(nearestPalette(float64(r), float64(g), float64(b)))
 	}

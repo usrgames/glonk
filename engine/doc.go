@@ -22,5 +22,6 @@
 // [Canvas.DrawText] draws text into it in a small pixel font, at any whole multiple of its size, and
 // [PixelTextWidth] says how wide that is; [FrameBuffer.DrawText] draws text into cells.
 // [Canvas.ComposeRect] puts a part of the canvas down over cells that are already in the frame,
-// for a picture inside a filled panel.
+// for a picture inside a filled panel. [Canvas.SetDetail] cuts a cell into more pixels than two, for
+// a web page and other outputs that can show a picture under the characters.
 package engine

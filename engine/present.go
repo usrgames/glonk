@@ -34,6 +34,12 @@ type presenter struct {
 
 	// bytes is how many bytes the last call of present sent.
 	bytes int
+
+	// picture is Config.Picture. rgba is what it was handed last, and cells the ones that went over it, both
+	// kept between frames for their room.
+	picture func(rgba []byte, width, height int)
+	rgba    []byte
+	cells   []Cell
 }
 
 func newPresenter(changesOnly, trueColor bool) *presenter {
@@ -47,6 +53,20 @@ func (p *presenter) invalidate() {
 	p.valid = false
 }
 
+// handOver gives picture the picture of fb, if both are there, and returns the frame to send with it.
+func (p *presenter) handOver(fb *FrameBuffer) *FrameBuffer {
+	if p.picture == nil {
+		return fb
+	}
+	var shown bool
+	if p.rgba, shown = fb.pictureRGBA(p.rgba); !shown {
+		return fb
+	}
+	p.picture(p.rgba, fb.width*fb.picture.detail, 2*fb.height*fb.picture.detail)
+	p.cells = fb.cellsOverPicture(p.cells)
+	return &FrameBuffer{width: fb.width, height: fb.height, frame: p.cells}
+}
+
 // present sends the top left maxW x maxH cells of fb. A fixed-size frame can be larger
 // than the window, and only the part that fits is shown.
 func (p *presenter) present(w io.Writer, fb *FrameBuffer, maxW, maxH int) error {
@@ -57,7 +77,7 @@ func (p *presenter) present(w io.Writer, fb *FrameBuffer, maxW, maxH int) error 
 	p.sb.trueColor = p.trueColor
 	p.bytes = 0
 	if !p.changesOnly {
-		fb.appendFrame(&p.sb, width, height)
+		p.handOver(fb).appendFrame(&p.sb, width, height)
 		p.bytes = p.sb.Len()
 		return p.sb.Flush(w)
 	}

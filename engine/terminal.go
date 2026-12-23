@@ -20,9 +20,10 @@ type terminal struct {
 	sizeFd   int // where Size asks
 	state    *term.State
 	out      io.Writer
-	keyboard bool // whether we pushed protocol flags that Teardown must pop
-	mouse    bool // whether Config.Mouse asked for the pointer, which Setup turns on and Teardown off
-	pixels   bool // whether pointer reports in pixels are on, which Teardown turns off
+	keyboard bool   // whether we pushed protocol flags that Teardown must pop
+	mouse    bool   // whether Config.Mouse asked for the pointer, which Setup turns on and Teardown off
+	pixels   bool   // whether pointer reports in pixels are on, which Teardown turns off
+	tiles    *tiles // the picture of a terminal that shows pictures, which Teardown takes away; nil elsewhere
 
 	// A headless terminal is no terminal at all: a fixed size, and nothing written
 	// to out but the frames.
@@ -134,10 +135,14 @@ func (t *terminal) AskCellSize() error {
 }
 
 // exitSequence is what Teardown writes: flags are popped first because they were
-// pushed on the alternate screen, which has its own stack. Autowrap goes back on
-// before the screen is left, where it was turned off.
+// pushed on the alternate screen, which has its own stack, as it has its own images.
+// Autowrap goes back on before the screen is left, where it was turned off.
 func (t *terminal) exitSequence() *sequenceBuilder {
 	sb := newSequenceBuilder()
+	if t.tiles.any() {
+		sb.Print(endStringSeq) // a write that failed may have cut an image off
+		t.tiles.appendDelete(sb)
+	}
 	if t.keyboard {
 		sb.PopKeyboardFlags()
 	}

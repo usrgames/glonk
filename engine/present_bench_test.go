@@ -166,3 +166,89 @@ func pointInTriangle(x, y float64, px, py [3]float64) bool {
 	pos := d1 > 0 || d2 > 0 || d3 > 0
 	return !(neg && pos)
 }
+
+// paintTurn draws what a camera that turns in place sees: a checkered floor that fades, and a sky.
+func paintTurn(c *Canvas, i int) {
+	w, h := c.Width(), c.Height()
+	sin, cos := math.Sincos(float64(i) * 0.02)
+	for y := range h {
+		down := (float64(2*y+1)/float64(h) - 1) * 0.6 // the picture is twice as high as wide to a cell
+		for x := range w {
+			if down <= 0 {
+				c.Set(x, y, RGB(uint8(60+50*down), uint8(90+80*down), uint8(200+90*down)))
+				continue
+			}
+			side, far := (float64(2*x+1)/float64(w)-1)/down, 1/down
+			fx, fz := far*sin+side*cos, far*cos-side*sin
+			light := 1 / (1 + (far*far+side*side)*0.01) // so that hardly a pixel is as the one next to it
+			if (int(math.Floor(fx))+int(math.Floor(fz)))&1 == 0 {
+				light *= 0.6
+			}
+			c.Set(x, y, RGB(uint8(230*light), uint8(200*light), uint8(120*light)))
+		}
+	}
+}
+
+// BenchmarkPictures is a full screen of 160 by 53 cells of 16 by 34 pixels in a terminal that shows pictures, at
+// two pixels across a cell, against the same scene in half blocks. The scene is drawn first, so only what sends
+// it is timed.
+func BenchmarkPictures(b *testing.B) {
+	const cols, rows, frames = 160, 53, 60
+	still := func(c *Canvas, _ int) { paintTurn(c, 0) }
+	for _, sc := range []struct {
+		name  string
+		paint func(c *Canvas, i int)
+	}{
+		{"turning", paintTurn},
+		{"small part moves", func(c *Canvas, i int) {
+			still(c, 0)
+			n := c.Detail()
+			c.FillCircle(n*(60+i%30), n*60, n*4, RGB(240, 80, 60))
+		}},
+		{"still", still},
+	} {
+		for _, detail := range []int{1, 2} {
+			seq := make([]*FrameBuffer, frames)
+			for i := range seq {
+				fb, err := NewFrameBuffer(cols, rows)
+				if err != nil {
+					b.Fatal(err)
+				}
+				c := fb.Canvas()
+				c.SetDetail(detail)
+				sc.paint(c, i)
+				c.Compose()
+				fb.DrawText(2, 1, "score 1200", RGB(255, 255, 255))
+				seq[i] = fb
+			}
+			b.Run(sc.name+"/"+[]string{"half blocks", "picture"}[detail-1], func(b *testing.B) {
+				p := newPresenter(true, true)
+				if detail > 1 {
+					p = picturePresenter(16, 34)
+				}
+				var out countingWriter
+				n := 0
+				next := func() {
+					// There and back, so that the last frame is next to the first.
+					i := n % (2 * frames)
+					if i >= frames {
+						i = 2*frames - 1 - i
+					}
+					if err := p.present(&out, seq[i], cols, rows); err != nil {
+						b.Fatal(err)
+					}
+					n++
+				}
+				for range 2 * frames {
+					next() // the buffers grow
+				}
+				n, out = 0, countingWriter{}
+				b.ReportAllocs()
+				for b.Loop() {
+					next()
+				}
+				b.ReportMetric(float64(out.bytes)/float64(n), "bytes/frame")
+			})
+		}
+	}
+}

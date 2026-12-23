@@ -190,10 +190,10 @@ func applySGR(t testing.TB, s style, seq string) style {
 
 // asWritten is s as the terminal ends up holding it: an RGB color stays as it is on a
 // terminal that shows true color, and is written as the nearest palette color on one
-// that does not.
+// that does not. The color of a picture that a cell does not show is as an RGB one.
 func asWritten(s style, trueColor bool) style {
 	for _, c := range []*Color{&s.fg, &s.bg} {
-		if c.kind() == colorRGB && trueColor {
+		if *c = c.flat(); c.kind() == colorRGB && trueColor {
 			continue
 		}
 		if n, ok := c.paletteIndex(); ok {

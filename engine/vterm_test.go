@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
@@ -32,6 +33,9 @@ type vterm struct {
 	inSync    bool   // between ESC[?2026h and ESC[?2026l
 	trueColor bool   // an RGB color is shown exactly; otherwise as the nearest palette color
 	syncs     int    // how many synchronized updates have been completed
+
+	pictures *vpictures // set for a terminal that shows pictures; nil fails on a sequence about one
+	cut      bool       // the last write was cut off, so what is pending is ended by an escape
 }
 
 func newVterm(t testing.TB, w, h int) *vterm {
@@ -58,6 +62,26 @@ func (v *vterm) Write(p []byte) (int, error) {
 	data := append(v.pending, p...)
 	v.pending = nil
 	for len(data) > 0 {
+		if v.cut {
+			// Whatever the write was cut off in, an escape ends it.
+			at := bytes.IndexByte(data[min(1, len(data)):], 0x1b)
+			if v.pictures == nil || at < 0 {
+				v.t.Fatalf("wanted what was cut off to be ended first, got %q", data)
+			}
+			rest := data[1+at:]
+			if bytes.HasPrefix(data, []byte("\x1b_")) {
+				v.pictures.command(v, data[2:1+at])
+				// Some take in all that follows an image until its proper end.
+				if bytes.HasPrefix(rest, []byte("\x1b\x1b")) {
+					rest = rest[1:] // it was cut off in that end
+				}
+				if !bytes.HasPrefix(rest, []byte(endStringSeq)) {
+					v.t.Fatalf("wanted the end of the image that was cut off, got %q", rest)
+				}
+			}
+			data, v.cut = rest, false
+			continue
+		}
 		if data[0] == 0x1b {
 			n, done := v.escape(data)
 			if !done {
@@ -96,6 +120,20 @@ func (v *vterm) escape(data []byte) (n int, done bool) {
 	v.t.Helper()
 	if len(data) < 2 {
 		return 0, false
+	}
+	if v.pictures != nil && data[1] == '\\' {
+		return 2, true // the end of a string, where there is none
+	}
+	if v.pictures != nil && data[1] == '_' {
+		end := bytes.IndexByte(data[2:], 0x1b)
+		if end < 0 || 2+end+1 == len(data) {
+			return 0, false
+		}
+		if data[2+end+1] != '\\' {
+			v.t.Fatalf("wanted the string to end with ESC \\, got %q", data[2+end:2+end+2])
+		}
+		v.pictures.command(v, data[2:2+end])
+		return 2 + end + 2, true
 	}
 	if data[1] != '[' {
 		v.t.Fatalf("wanted a CSI sequence, got %q", data)
@@ -162,6 +200,9 @@ func (v *vterm) csi(params string, final byte) {
 				v.t.Fatalf("wanted only a whole-display erase, got %s", seq)
 			}
 			v.eraseAll()
+			if v.pictures != nil && v.pictures.erased {
+				v.pictures.eraseAll()
+			}
 		case 'm':
 			v.pen = applySGR(v.t, v.pen, "\x1b["+params+"m")
 		default:

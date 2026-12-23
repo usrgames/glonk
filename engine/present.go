@@ -29,6 +29,7 @@ type presenter struct {
 	prev         []Cell
 	prevW, prevH int
 	valid        bool // prev is what the terminal shows
+	cutOff       bool // the last write failed, perhaps in the middle of a sequence
 
 	sb sequenceBuilder // kept between frames, so it stops allocating once it has grown
 
@@ -40,6 +41,11 @@ type presenter struct {
 	picture func(rgba []byte, width, height int)
 	rgba    []byte
 	cells   []Cell
+
+	// tiles is the picture under the characters of a terminal that shows pictures, and nil elsewhere. over is
+	// the frame with cells.
+	tiles *tiles
+	over  FrameBuffer
 }
 
 func newPresenter(changesOnly, trueColor bool) *presenter {
@@ -82,16 +88,28 @@ func (p *presenter) present(w io.Writer, fb *FrameBuffer, maxW, maxH int) error 
 		return p.sb.Flush(w)
 	}
 
+	// A different region leaves cells of the old one on screen that nothing would
+	// overwrite, so it is a reason to start over as well.
+	full := !p.valid || width != p.prevW || height != p.prevH
+	if p.cutOff && p.tiles != nil {
+		p.sb.Print(endStringSeq) // of an image, which would take in what follows
+		p.sb.ResetStyle()
+	}
+
 	// The whole frame, the erase of a restart included, is one synchronized update
 	// in one write, so the terminal never shows it half done.
 	p.sb.BeginSynchronizedUpdate()
 	begun := p.sb.Len()
-
-	// A different region leaves cells of the old one on screen that nothing would
-	// overwrite, so it is a reason to start over as well.
-	full := !p.valid || width != p.prevW || height != p.prevH
 	if full {
+		if p.tiles != nil {
+			p.tiles.appendDelete(&p.sb)
+		}
 		p.sb.EraseInDisplay(2)
+	}
+	if p.tiles != nil && p.tiles.appendChanges(&p.sb, fb, width, height) {
+		p.cells = fb.cellsOverPicture(p.cells)
+		p.over = FrameBuffer{width: fb.width, height: fb.height, frame: p.cells}
+		fb = &p.over
 	}
 	pen := p.appendChanges(fb, width, height, full)
 	if p.sb.Len() == begun {
@@ -104,9 +122,10 @@ func (p *presenter) present(w io.Writer, fb *FrameBuffer, maxW, maxH int) error 
 	p.bytes = p.sb.Len()
 
 	if err := p.sb.Flush(w); err != nil {
-		p.valid = false // some of it may have arrived
+		p.valid, p.cutOff = false, true // some of it may have arrived
 		return err
 	}
+	p.cutOff = false
 	p.remember(fb, width, height)
 	return nil
 }

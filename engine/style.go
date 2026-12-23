@@ -50,7 +50,7 @@ func (c Color) paletteIndex() (index uint8, ok bool) {
 	switch c.kind() {
 	case colorPalette:
 		return uint8(c.bits), true
-	case colorRGB:
+	case colorRGB, colorPicture:
 		r, g, b := c.RGB()
 		return nearestPalette(float64(r), float64(g), float64(b)), true
 	}
@@ -110,7 +110,7 @@ func (sb *sequenceBuilder) SetStyle(from, to style) {
 // written exactly when the builder is set to true color, and as the nearest palette
 // color otherwise.
 func (sb *sequenceBuilder) appendColor(layer, def string, c Color) {
-	if c.kind() == colorRGB && sb.trueColor {
+	if c.kind() >= colorRGB && sb.trueColor {
 		r, g, b := c.RGB()
 		sb.buf = append(sb.buf, layer...)
 		sb.buf = append(sb.buf, ";2;"...)

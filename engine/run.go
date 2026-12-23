@@ -98,6 +98,17 @@ type Config struct {
 	// buffer out. An Input that never ends a read, a pipe nobody closes, leaves one
 	// goroutine waiting on it after Run has returned.
 	Output io.Writer
+
+	// Picture takes the pictures of a headless Run whose output can show one under the characters: with
+	// it a Canvas can have more than two pixels to a cell (see Canvas.SetDetail). It is called just before
+	// a frame is written to Output, and only for a frame that shows a picture, with the picture's size in
+	// pixels and four bytes a pixel, red, green, blue and alpha, row by row from the top left. The alpha is
+	// 255 where the picture shows, in a blank cell or behind a character, and 0 where it does not. In the
+	// frame a cell that shows it has the default background. The colors are exact, whatever Colors says.
+	// The bytes are Run's, good until Picture returns, and Stats does not count them.
+	//
+	// nil means that the output shows characters alone. On a terminal Picture is not used.
+	Picture func(rgba []byte, width, height int)
 }
 
 // checkConfig rejects settings Run cannot honor.
@@ -290,6 +301,8 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 		return err
 	}
 
+	nfb.textOnly = !tty.headless || cfg.Picture == nil
+
 	// From here a quit signal must reach the deferred Teardown, not kill the process
 	// with the terminal still taken over.
 	runCtx, cancel := context.WithCancel(ctx)
@@ -340,6 +353,9 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	// Only the cells that changed are sent to a terminal; to anything else every
 	// frame goes whole.
 	pres := newPresenter(!tty.headless, cfg.Colors.useTrueColor(tty.headless, os.Getenv))
+	if tty.headless {
+		pres.picture = cfg.Picture
+	}
 
 	// suspend hands the terminal back, stops the process until the shell continues
 	// it, then takes the terminal over again.

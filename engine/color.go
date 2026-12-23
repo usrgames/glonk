@@ -12,6 +12,7 @@ const (
 	colorDefault colorKind = iota // the terminal's own color; the zero value
 	colorPalette                  // one of the 256 palette colors
 	colorRGB                      // an exact red, green and blue
+	colorPicture                  // the frame's picture behind a cell (see picture), and its mean
 )
 
 // Color is a terminal color: the terminal's default, one of the 256 palette colors,
@@ -54,6 +55,8 @@ func (c Color) String() string {
 	switch c.kind() {
 	case colorPalette:
 		return fmt.Sprintf("palette(%d)", uint8(c.bits))
+	case colorPicture:
+		return fmt.Sprintf("picture(#%02x%02x%02x)", uint8(c.bits>>16), uint8(c.bits>>8), uint8(c.bits))
 	case colorRGB:
 		return fmt.Sprintf("#%02x%02x%02x", uint8(c.bits>>16), uint8(c.bits>>8), uint8(c.bits))
 	}
@@ -69,7 +72,7 @@ func (c Color) RGB() (r, g, b uint8) {
 	case colorPalette:
 		p := paletteRGB[uint8(c.bits)]
 		return uint8(p[0]), uint8(p[1]), uint8(p[2])
-	case colorRGB:
+	case colorRGB, colorPicture:
 		return uint8(c.bits >> 16), uint8(c.bits >> 8), uint8(c.bits)
 	}
 	return 0, 0, 0

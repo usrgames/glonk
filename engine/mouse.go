@@ -241,7 +241,7 @@ func (in *Input) MousePos() (x, y int, ok bool) {
 // terminal reports the pointer in its own pixels (see MouseFine), it is the middle of the terminal pixel the
 // pointer is on; elsewhere it is the middle of the cell, (x+0.5, 2y+1) for MousePos x and y, so it is coarser but
 // still right. ok is as MousePos says it. Like MousePos it counts from the top left of the terminal, and the canvas
-// row of a pointer over the cell at row 3 is between 6 and 8.
+// row of a pointer over the cell at row 3 is between 6 and 8. For a canvas with a finer Detail, multiply both by it.
 func (in *Input) MousePixels() (x, y float64, ok bool) {
 	m := &in.mouse
 	if !m.ok {

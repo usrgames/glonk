@@ -1,6 +1,7 @@
 package sprite
 
 import (
+	"image/color"
 	"testing"
 
 	"glonk.dev/engine"
@@ -161,4 +162,49 @@ func TestOverlayClipsAndSkipsAsBefore(t *testing.T) {
 	if got := fb.String(); got != "..." {
 		t.Errorf("wanted the floor untouched, got %q", got)
 	}
+}
+
+// Over the picture of a canvas with finer pixels than half blocks an overlay's letter stands on the picture,
+// its hole shows it whole, and a sprite that is no overlay hides it.
+func TestOverlayKeepsThePictureOfAFineCanvas(t *testing.T) {
+	fb := mustBuffer(t, 4, 1)
+	c := fb.Canvas()
+	c.SetDetail(2)
+	for y := range c.Height() {
+		for x := range c.Width() {
+			c.Set(x, y, engine.RGB(uint8(10*x), uint8(10*y), 200))
+		}
+	}
+	c.Compose()
+	before := fb.Image(engine.ImageOptions{Scale: 8})
+
+	block := engine.Cell{Character: '▀', Foreground: red}
+	frame := NewFrame(2, 1)
+	frame.Set(0, 0, block)
+	draw(t, fb, &Sprite{Frame: frame, Overlay: true},
+		&Sprite{Position: geometry.Vector2{X: 2}, Cell: engine.Cell{Character: ' ', Background: green}, Overlay: true},
+		&Sprite{Position: geometry.Vector2{X: 3}, Cell: block})
+
+	after := fb.Image(engine.ImageOptions{Scale: 8})
+	for y := range 16 {
+		for x := range 32 {
+			want := before.RGBAAt(x, y)
+			switch {
+			case y < 8 && (x < 8 || x >= 24): // the upper half blocks
+				want = rgba(red)
+			case x >= 16 && x < 24:
+				want = rgba(green)
+			case x >= 24:
+				want = color.RGBA{A: 255}
+			}
+			if got := after.RGBAAt(x, y); got != want {
+				t.Fatalf("wanted %v at (%d, %d), got %v", want, x, y, got)
+			}
+		}
+	}
+}
+
+func rgba(c engine.Color) color.RGBA {
+	r, g, b := c.RGB()
+	return color.RGBA{r, g, b, 255}
 }

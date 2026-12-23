@@ -29,7 +29,7 @@
 // other cell that has no background of its own keeps the background of the cell under it,
 // so colored letters sit on a colored floor without a box around them. It reads the cell
 // it draws over, so it is for cells; on a cell that [engine.Canvas.Compose] wrote only the
-// background is kept and the pixel above it is lost.
+// background is kept and the pixel above it is lost, unless the canvas has a detail above 1.
 //
 // # Animation
 //

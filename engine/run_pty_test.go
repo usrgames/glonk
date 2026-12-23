@@ -347,3 +347,34 @@ func TestRunMouseInPixelsWhereTheTerminalHasThem(t *testing.T) {
 		})
 	}
 }
+
+// A terminal takes no pictures, so its canvas has two pixels to a cell whatever is asked, though a program
+// hands the same Config, with its Picture, to both.
+func TestRunOnATerminalHasADetailOfOne(t *testing.T) {
+	master, slave := openPty(t)
+	collect(master)
+	var got, pictures atomic.Int32
+	game := scriptedGame{
+		update: func(float64, *Input) error {
+			if got.Load() > 0 {
+				return ErrQuit
+			}
+			return nil
+		},
+		draw: func(fb *FrameBuffer) {
+			c := fb.Canvas()
+			got.Store(int32(c.SetDetail(3)))
+			c.Set(0, 0, gold)
+			c.Compose()
+		},
+	}
+	done := make(chan error, 1)
+	cfg := Config{FPS: 60, Width: 20, Height: 5, Input: slave, Output: slave, Picture: func([]byte, int, int) { pictures.Add(1) }}
+	go func() { done <- Run(context.Background(), game, cfg) }()
+	if err := finished(t, done); err != nil {
+		t.Fatal(err)
+	}
+	if got.Load() != 1 || pictures.Load() != 0 {
+		t.Errorf("wanted a detail of 1 and no picture handed over, got %d and %d", got.Load(), pictures.Load())
+	}
+}

@@ -4,6 +4,36 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- `Canvas.SetDetail(n)` asks for `n` pixels across a cell and `2n` down, up to 4 by 8, and returns how many it got: `n` in a web page, 1 in a terminal. `Canvas.Detail` says it again. The pixels are a picture under the characters, so a letter that keeps a cell's `Background` stands on them. See [Finer pixels](docs/pixels.md#finer-pixels).
+- `Config.Picture` takes that picture from a headless `Run`, before the frame it is under, as four bytes a pixel.
+- `glonk.js` draws the picture, and `web.Run` hands it over to a page whose player takes one.
+
+### Check before upgrading
+
+- Copy the new `glonk.js` beside a game that asks for finer pixels. With an older one the game gets a detail of 1 and plays with half blocks. A game built with 0.18 plays with the new one unchanged.
+- `engine.Config` can no longer be compared with `==` or be a map key, since `Picture` is a function. Such code does not compile until it compares the fields it needs.
+- At a detail of 1, which is what every canvas has until it asks, nothing changes.
+
+### Measured
+
+In Chrome 159 on macOS, headless, at 160 by 53 cells and a device pixel ratio of 2, with every pixel a color of its own. Times are the median of a frame, in milliseconds:
+
+| Detail | Pixels | `Compose` | The frame handed to the page and drawn |
+|---|---|---|---|
+| 1 | 160 by 106 | 0.17 | 3.3 |
+| 2 | 320 by 212 | 0.78 | 0.9 |
+| 3 | 480 by 318 | 1.4 | 1.3 |
+| 4 | 640 by 424 | 2.3 | 1.9 |
+
+- The last column leaves out the graphics card's own time. A detail of 1 takes longer there because each cell has two colors to write and to read.
+- A shaded floor and ball, built for the browser and run in Node, took 0.5 ms to draw at a detail of 1, 1.4 at 2, 3.0 at 3 and 5.2 at 4.
+- In Chrome, Firefox and WebKit, headless, every pixel of 288 test frames equals `FrameBuffer.Image` of the same frame.
+- `Canvas.ComposeRect` takes a fifth less time at a detail of 1.
+
+Not measured: Safari itself, phones, and a graphics card under load.
+
 ## [0.18.0] - 2026-12-22
 
 On top of 0.17.0 this release lets a web page change the size of a running game's letters, and keeps a page alive under a game whose frames run long. Nothing was removed, renamed or changed. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.17.0.

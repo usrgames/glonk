@@ -49,6 +49,7 @@
 <li><a href="#two-entry-files">Two entry files</a></li>
 <li><a href="#build-it">Build it</a></li>
 <li><a href="#what-draws-it">What draws it</a></li>
+<li><a href="#a-picture-under-the-characters">A picture under the characters</a></li>
 <li><a href="#the-page">The page</a></li>
 <li><a href="#what-the-player-gets">What the player gets</a></li>
 <li><a href="#no-terminal-in-a-browser">No terminal in a browser</a></li>
@@ -107,6 +108,14 @@ cp &#34;$(go list -m -f &#39;{{.Dir}}&#39; glonk.dev)/web/glonk.js&#34; .
 <li><strong>Box drawing and block elements are drawn by rule,</strong> so lines meet across cells and half blocks make square pixels. Every other character is drawn in the page&#39;s font, narrowed to its cell where the font draws it wider.</li>
 <li><strong>It writes no style text into the page,</strong> so it plays under a content security policy of <code>style-src &#39;self&#39;</code>. The game itself needs <code>&#39;wasm-unsafe-eval&#39;</code> in <code>script-src</code>.</li>
 <li><strong>It has been measured in Chrome.</strong> Safari and Firefox are not measured yet.</li>
+</ul>
+<h2 id="a-picture-under-the-characters">A picture under the characters</h2>
+<p>In a page the pixel canvas can be finer than half blocks. <code>glonk.js</code> draws the canvas as a picture, and the characters over it:</p>
+<ul>
+<li><strong>The game asks,</strong> with <a href="/manual/pixels/#finer-pixels"><code>Canvas.SetDetail</code></a>. The page needs nothing but the <code>glonk.js</code> of the same version.</li>
+<li><strong>With an older <code>glonk.js</code></strong> the game gets a detail of 1, the half blocks it had, and plays on. An older game plays with a newer <code>glonk.js</code> as it did.</li>
+<li><strong>Each pixel is a sharp square,</strong> by the nearest one, with no smoothing. At a font size whose cells <code>n</code> does not divide, some come out a device pixel wider than others.</li>
+<li><strong>At 160 by 53 cells and a detail of 2,</strong> <code>Compose</code> and handing the frame to the page take under 2 ms together, measured in Chrome.</li>
 </ul>
 <h2 id="the-page">The page</h2>
 <p>The page loads two scripts, in this order, and starts the game when the player asks, here from a button:</p>

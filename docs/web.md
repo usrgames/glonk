@@ -62,6 +62,15 @@ cp "$(go list -m -f '{{.Dir}}' glonk.dev)/web/glonk.js" .
 - **It writes no style text into the page,** so it plays under a content security policy of `style-src 'self'`. The game itself needs `'wasm-unsafe-eval'` in `script-src`.
 - **It has been measured in Chrome.** Safari and Firefox are not measured yet.
 
+## A picture under the characters
+
+In a page the pixel canvas can be finer than half blocks. `glonk.js` draws the canvas as a picture, and the characters over it:
+
+- **The game asks,** with [`Canvas.SetDetail`](pixels.md#finer-pixels). The page needs nothing but the `glonk.js` of the same version.
+- **With an older `glonk.js`** the game gets a detail of 1, the half blocks it had, and plays on. An older game plays with a newer `glonk.js` as it did.
+- **Each pixel is a sharp square,** by the nearest one, with no smoothing. At a font size whose cells `n` does not divide, some come out a device pixel wider than others.
+- **At 160 by 53 cells and a detail of 2,** `Compose` and handing the frame to the page take under 2 ms together, measured in Chrome.
+
 ## The page
 
 The page loads two scripts, in this order, and starts the game when the player asks, here from a button:

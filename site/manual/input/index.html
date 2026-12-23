@@ -177,7 +177,7 @@ func probeLine(t engine.Terminal, err error) string {
 <li><strong><code>MousePos</code></strong> is the cell the pointer is in, counted from 0 at the top left of the terminal. <code>ok</code> is false until the terminal has said where it is.</li>
 <li><strong><code>MouseDown</code>, <code>MouseStarted</code> and <code>MouseReleased</code></strong> ask about <code>MouseLeft</code>, <code>MouseMiddle</code> and <code>MouseRight</code>. A click shorter than a frame is not lost.</li>
 <li><strong><code>Wheel</code></strong> is how far the wheel turned in the frame, and <strong><code>MouseMoved</code></strong> whether the pointer went to another cell.</li>
-<li><strong><code>MousePixels</code></strong> is where the pointer is on the pixel canvas. A cell is two pixels tall, so the top pixel of the cell (x, y) is (x, 2y).</li>
+<li><strong><code>MousePixels</code></strong> is where the pointer is on the pixel canvas. A cell is two pixels tall, so the top pixel of the cell (x, y) is (x, 2y). For a canvas with a finer <a href="/manual/pixels/#finer-pixels">detail</a>, multiply both by it.</li>
 <li><strong><code>MouseFine</code></strong> says the terminal reports the pointer in pixels. <code>MousePixels</code> then has fractions of a pixel. Elsewhere it is the middle of the cell.</li>
 </ul>
 <p>What to know before turning it on:</p>

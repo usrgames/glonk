@@ -138,7 +138,7 @@ func (p *pointer) Update(dt float64, in *engine.Input) error {
 - **`MousePos`** is the cell the pointer is in, counted from 0 at the top left of the terminal. `ok` is false until the terminal has said where it is.
 - **`MouseDown`, `MouseStarted` and `MouseReleased`** ask about `MouseLeft`, `MouseMiddle` and `MouseRight`. A click shorter than a frame is not lost.
 - **`Wheel`** is how far the wheel turned in the frame, and **`MouseMoved`** whether the pointer went to another cell.
-- **`MousePixels`** is where the pointer is on the pixel canvas. A cell is two pixels tall, so the top pixel of the cell (x, y) is (x, 2y).
+- **`MousePixels`** is where the pointer is on the pixel canvas. A cell is two pixels tall, so the top pixel of the cell (x, y) is (x, 2y). For a canvas with a finer [detail](pixels.md#finer-pixels), multiply both by it.
 - **`MouseFine`** says the terminal reports the pointer in pixels. `MousePixels` then has fractions of a pixel. Elsewhere it is the middle of the cell.
 
 What to know before turning it on:

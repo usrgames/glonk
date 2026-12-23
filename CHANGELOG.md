@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
+On top of 0.18.0 this release lets a game draw finer pixels in a web page, up to 4 across a cell and 8 down. Nothing was removed or renamed, and one thing changed: `engine.Config` can no longer be compared with `==`. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.18.0.
+
 ### Added
 
 - `Canvas.SetDetail(n)` asks for `n` pixels across a cell and `2n` down, up to 4 by 8, and returns how many it got: `n` in a web page, 1 in a terminal. `Canvas.Detail` says it again. The pixels are a picture under the characters, so a letter that keeps a cell's `Background` stands on them. See [Finer pixels](docs/pixels.md#finer-pixels).
@@ -463,7 +467,8 @@ The first release. The API is pre-1.0 and may still change. The README lists the
 - Three example programs (`bounce2d`, `cube3d` and a model `viewer`), runnable examples in the package documentation, fuzz tests for the parsers, rasterizers and clipping, and a test that keeps the documentation complete.
 - Continuous integration (format, vet and race tests on Linux and macOS for Go 1.26 and 1.27, cross-compilation, 32-bit tests), Dependabot, a security policy and contributing notes.
 
-[Unreleased]: https://github.com/usrgames/glonk/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/usrgames/glonk/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/usrgames/glonk/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/usrgames/glonk/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/usrgames/glonk/compare/v0.16.3...v0.17.0
 [0.16.3]: https://github.com/usrgames/glonk/compare/v0.16.2...v0.16.3

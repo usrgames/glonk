@@ -47,6 +47,7 @@
 <p>Contents</p>
 <ul role="list">
 <li><a href="#unreleased">Unreleased</a></li>
+<li><a href="#0190---2026-12-22">0.19.0 - 2026-12-22</a></li>
 <li><a href="#0180---2026-12-22">0.18.0 - 2026-12-22</a></li>
 <li><a href="#0170---2026-12-08">0.17.0 - 2026-12-08</a></li>
 <li><a href="#0163---2026-11-29">0.16.3 - 2026-11-29</a></li>
@@ -72,7 +73,9 @@
 </nav>
 
 <article class="text" id="text">
-<h2 id="unreleased"><a href="https://github.com/usrgames/glonk/compare/v0.18.0...HEAD">Unreleased</a></h2>
+<h2 id="unreleased"><a href="https://github.com/usrgames/glonk/compare/v0.19.0...HEAD">Unreleased</a></h2>
+<h2 id="0190---2026-12-22"><a href="https://github.com/usrgames/glonk/compare/v0.18.0...v0.19.0">0.19.0</a> - 2026-12-22</h2>
+<p>On top of 0.18.0 this release lets a game draw finer pixels in a web page, up to 4 across a cell and 8 down. Nothing was removed or renamed, and one thing changed: <code>engine.Config</code> can no longer be compared with <code>==</code>. The module needs the same versions of <code>golang.org/x/sys</code> and <code>golang.org/x/term</code> as 0.18.0.</p>
 <h3 id="added">Added</h3>
 <ul>
 <li><code>Canvas.SetDetail(n)</code> asks for <code>n</code> pixels across a cell and <code>2n</code> down, up to 4 by 8, and returns how many it got: <code>n</code> in a web page, 1 in a terminal. <code>Canvas.Detail</code> says it again. The pixels are a picture under the characters, so a letter that keeps a cell&#39;s <code>Background</code> stands on them. See <a href="/manual/pixels/#finer-pixels">Finer pixels</a>.</li>

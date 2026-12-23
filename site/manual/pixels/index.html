@@ -52,6 +52,7 @@
 <li><a href="#pictures">Pictures</a></li>
 <li><a href="#files-that-cannot-be-trusted">Files that cannot be trusted</a></li>
 <li><a href="#over-cells">Over cells</a></li>
+<li><a href="#finer-pixels">Finer pixels</a></li>
 <li><a href="#in-a-3d-scene">In a 3D scene</a></li>
 <li><a href="#not-included">Not included</a></li>
 </ul>
@@ -219,6 +220,48 @@ func coin() *bitmap.Bitmap {
 <li><strong>A cell whose two pixels are both empty is not touched,</strong> and keeps its letter.</li>
 <li><strong>Where the canvas also holds a world</strong> that <code>Compose</code> has put down, <code>Clear</code> it first and draw the picture on the empty canvas.</li>
 <li><code>examples/world</code> has a coin in its panel, drawn this way.</li>
+</ul>
+<h2 id="finer-pixels">Finer pixels</h2>
+<p>A web page can show a picture under the characters, so there a canvas can have more pixels than half blocks draw. <code>SetDetail</code> asks for them:</p>
+<pre tabindex="0" class="odd"><code>	canvas := fb.Canvas()
+	n := float64(canvas.SetDetail(2)) // 2 here and in a web page, 1 in a terminal
+	canvas.FillDisc(5*n, 4*n, 3.5*n, engine.RGB(255, 200, 0))
+	canvas.Compose()
+
+	cell := fb.At(4, 1)
+	cell.Character, cell.Foreground = &#39;$&#39;, engine.RGB(120, 60, 0)
+	fb.Set(4, 1, cell)
+
+	show(canvas)
+	// Output:
+	// ....................
+	// .......######.......
+	// ......########......
+	// .....##########.....
+	// ....############....
+	// ...##############...
+	// ...##############...
+	// ...##############...
+	// ...##############...
+	// ...##############...
+	// ...##############...
+	// ....############....
+	// .....##########.....
+	// ......########......
+	// .......######.......
+	// ....................
+</code></pre>
+<ul>
+<li><strong><code>SetDetail(n)</code></strong> asks for <code>n</code> pixels across a cell and <code>2n</code> down, up to 4, and returns how many it got. That is <code>n</code> in a <a href="/manual/web/">web page</a> and 1 in a terminal.</li>
+<li><strong>Ask at the top of every <code>Draw</code>.</strong> It does nothing when nothing changes, and empties the canvas when something does.</li>
+<li><strong>Draw by what you got.</strong> Sizes are in pixels, so a circle of radius 5 is half as big at a detail of 2. Work from <code>Width</code>, <code>Height</code> and <code>Detail</code>. A mesh needs nothing: it comes out in the same place, and finer.</li>
+<li><strong>A cell with a pixel becomes a blank one whose <code>Background</code> is the pixels.</strong> A letter set with that <code>Background</code> stands on them. A filled panel, a label and a cell with another background hide them.</li>
+<li><strong><code>Reverse</code> and a color mixed from that <code>Background</code> are flat:</strong> the mean of the cell&#39;s pixels.</li>
+<li><strong>A copied cell leaves its pixels behind.</strong> It shows the ones put down in the new place, or the mean of its own where none were. To shake or scroll a picture, draw it in the new place before <code>Compose</code>.</li>
+<li><strong><code>ComposeRect</code> works as it does over cells.</strong> An empty pixel shows the picture that was put down before, or the color of the cell.</li>
+<li><strong><code>Seamless</code> does nothing here.</strong> There are no half blocks to leave a line.</li>
+<li><strong><code>Image</code> shows every pixel</strong> at a <code>Scale</code> of <code>n</code>, or a multiple of it.</li>
+<li><strong>Finer costs more to draw.</strong> A detail of 2 has four times the pixels of 1, and 3 has nine.</li>
 </ul>
 <h2 id="in-a-3d-scene">In a 3D scene</h2>
 <ul>

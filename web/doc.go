@@ -29,5 +29,13 @@
 // frame, of which the first n bytes are new, and done(message), called once when the game ends with
 // "quit" or what went wrong. Run adds key, paste, pointer, focus and stop for the page to call.
 //
+// A page that can show a picture under the characters also gives picture(rgba, width, height), and then
+// a game can have finer pixels: see [engine.Canvas.SetDetail]. It is called just before frame, only for a
+// frame that has a picture. The first 4*width*height bytes of rgba are the picture's, red, green, blue and
+// alpha for each pixel, row by row, good until picture returns. It covers the whole grid, and shows where a
+// cell of that frame has the default background and no reverse, behind the cell's character: each pixel,
+// with its alpha of 255 or 0, over the page's own background. A frame with no such call before it has no
+// picture. In a page without it a canvas has two pixels to a cell, drawn with half blocks. glonk.js has it.
+//
 // [its documentation for the browser]: https://pkg.go.dev/glonk.dev/web?GOOS=js&GOARCH=wasm
 package web

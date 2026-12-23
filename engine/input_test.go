@@ -768,3 +768,36 @@ func TestInputFeedSaysWhenTheWindowCameBackToTheFront(t *testing.T) {
 		t.Errorf("wanted no refresh when focus is lost")
 	}
 }
+
+// The rest of an answer about a picture is waited for as a paste is, longer than for a key: what comes of it
+// late would be typed. A reset does not forget that one can come.
+func TestInputFeedWaitsForTheRestOfAnAnswer(t *testing.T) {
+	in := newInput(false)
+	f := newInputFeed(in)
+	f.parser.pictures = true
+	f.reset()
+	f.wait, f.pasteWait = time.Millisecond, time.Hour
+	now := time.Now()
+	in.beginFrame(now)
+
+	f.feed([]byte("a\x1b_Gi=1;O"), now)
+	select {
+	case <-f.expired():
+		t.Fatalf("wanted the rest of the answer waited for")
+	case <-time.After(20 * time.Millisecond):
+	}
+	f.feed([]byte("K\x1b\\b"), now)
+	if got := in.Text(); got != "ab" {
+		t.Errorf("wanted only a and b typed, got %q", got)
+	}
+	if f.parser.Pending() {
+		t.Errorf("wanted nothing left waiting")
+	}
+
+	f.feed([]byte("\x1b_"), now)
+	select {
+	case <-f.expired():
+	case <-time.After(5 * time.Second):
+		t.Errorf("wanted Alt and an underscore waited for no longer than a key")
+	}
+}

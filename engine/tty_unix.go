@@ -108,6 +108,15 @@ func retryable(err error) bool {
 	return errors.Is(err, unix.EINTR) || errors.Is(err, unix.EAGAIN)
 }
 
+// windowPixels is the size of the terminal fd is, in its own pixels, or 0 by 0 where it does not say.
+func windowPixels(fd int) (w, h int) {
+	ws, err := unix.IoctlGetWinsize(fd, unix.TIOCGWINSZ)
+	if err != nil {
+		return 0, 0
+	}
+	return int(ws.Xpixel), int(ws.Ypixel)
+}
+
 // suspendSupported says whether Ctrl-Z can stop the program on this system.
 const suspendSupported = true
 

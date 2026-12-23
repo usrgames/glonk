@@ -470,3 +470,37 @@ func BenchmarkKeyParserFeed(b *testing.B) {
 		})
 	}
 }
+
+// An answer about a picture is never a key, wherever the reads cut it and whatever it says, and keys around it
+// arrive. Only a terminal that was asked can send one: elsewhere its start is Alt and an underscore.
+func TestKeyParserDropsAnAnswerAboutAPicture(t *testing.T) {
+	for _, answer := range []string{yesPictures, "\x1b_Gi=3,p=1;ENOENT:there is none [1;2A\x1b\\", "\x1b_G\x1b\\", "\x1b_Gi=3;brok"} {
+		in := []byte("a" + answer + "\x1b[Ab")
+		want := []keyEvent{{key: 'a'}, {key: KeyUp}, {key: 'b'}}
+		for i := range in {
+			for j := i; j <= len(in); j++ {
+				p := keyParser{pictures: true}
+				got := append(append(append(p.Feed(in[:i]), p.Feed(in[i:j])...), p.Feed(in[j:])...), p.Flush()...)
+				if !slices.Equal(got, want) {
+					t.Fatalf("%q cut at %d and %d: wanted %v, got %v", in, i, j, want, got)
+				}
+			}
+		}
+	}
+
+	p := keyParser{pictures: true}
+	if got := append(p.Feed([]byte("\x1b_Gi=3")), p.Flush()...); !slices.Equal(got, []keyEvent{{key: KeyUnknown, kind: kindReset}}) {
+		t.Errorf("wanted an answer that never ends dropped, and the keys forgotten, got %v", got)
+	}
+	if got := append(p.Feed([]byte("\x1b_Gi=3;brok\x03")), p.Flush()...); !slices.Equal(got, parseEvents([]byte("\x03"))) {
+		t.Errorf("wanted Ctrl-C heard though an answer broke off before it, got %v", got)
+	}
+	alt := []keyEvent{{key: '_', kind: kindPress, mods: ModAlt, chord: true}}
+	if got := append(p.Feed([]byte("\x1b_")), p.Flush()...); !slices.Equal(got, alt) {
+		t.Errorf("wanted Alt and an underscore, got %v", got)
+	}
+	p = keyParser{}
+	if got := p.Feed([]byte("\x1b_G")); !slices.Equal(got, append(alt, keyEvent{key: 'G'})) {
+		t.Errorf("wanted Alt and an underscore at once and then a G where nothing was asked, got %v", got)
+	}
+}

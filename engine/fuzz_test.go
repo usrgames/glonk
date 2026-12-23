@@ -590,6 +590,7 @@ func FuzzKeyParser(f *testing.F) {
 		f.Add([]byte(s), uint8(0), uint8(255))
 	}
 	f.Add([]byte("\x1b[119;1:3u\x1b[101u\xe2\x82\xac\x1bOA\x1bx"), uint8(7), uint8(9))
+	f.Add([]byte("a\x1b_Gi=1735158529;OK\x1b\\b\x1b_\x1b_Gi=1;no\x1b[A"), uint8(3), uint8(22))
 	f.Add(append([]byte("\x1b["), bytes.Repeat([]byte("1"), 300)...), uint8(100), uint8(200))
 
 	f.Fuzz(func(t *testing.T, b []byte, cut1, cut2 uint8) {
@@ -602,8 +603,9 @@ func FuzzKeyParser(f *testing.F) {
 			a, c = c, a
 		}
 
+		pictures := false // whether the terminal can answer about one
 		feed := func(pieces ...[]byte) []keyEvent {
-			var p keyParser
+			p := keyParser{pictures: pictures}
 			var events []keyEvent
 			for _, piece := range pieces {
 				events = append(events, p.Feed(piece)...)
@@ -634,6 +636,12 @@ func FuzzKeyParser(f *testing.F) {
 			}
 			if !slices.Equal(single, whole) {
 				t.Fatalf("wanted %q one byte at a time to give %v, got %v", b, whole, single)
+			}
+
+			pictures = true
+			whole = feed(b)
+			if got := feed(b[:a], b[a:c], b[c:]); !slices.Equal(got, whole) {
+				t.Fatalf("wanted %q cut at %d and %d to give %v where it can answer about a picture, got %v", b, a, c, whole, got)
 			}
 		}
 	})
@@ -789,6 +797,7 @@ func FuzzStripProbeReplies(f *testing.F) {
 	f.Add([]byte("w\x1b[?0u\x1b[?62;4ce"))
 	f.Add([]byte("\x1b[?0u\x1b[?62;4c"))
 	f.Add([]byte("\x1b[?\x1b[?0u"))
+	f.Add([]byte("a\x1b_Gi=1735158529;OK\x1b\\b\x1b_Gi=1"))
 
 	f.Fuzz(func(t *testing.T, b []byte) {
 		got := stripProbeReplies(b)

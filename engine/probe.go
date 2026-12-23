@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"golang.org/x/term"
@@ -69,7 +70,7 @@ func Probe(cfg Config) (_ Terminal, err error) {
 	chunks, stop := readInput(inFile)
 	defer stop() // before the restore: nothing may read the terminal once Probe is over
 
-	answers, _, err := probe(chunks, out, probeTimeout, true, false)
+	answers, _, err := probe(chunks, out, probeTimeout, true, false, false)
 	if err != nil {
 		return Terminal{}, err
 	}
@@ -86,7 +87,65 @@ func Probe(cfg Config) (_ Terminal, err error) {
 type probeAnswers struct {
 	kitty        bool // it speaks the kitty keyboard protocol
 	pixels       bool // it has pointer reports in pixels, mode 1016
+	pictures     bool // it shows pictures, with the kitty graphics protocol
 	cellW, cellH int  // the size of a cell in pixels, or 0 where it did not say
+}
+
+// queryPicturesSeq asks whether the terminal shows pictures: it offers one of a single pixel, which the
+// terminal checks and does not keep, and answers ESC _ G i=number;OK ESC \.
+const (
+	queryPicturesSeq = graphicsSeq + "a=q,t=d,f=24,s=1,v=1,i=" + queryImage + ";AAAA" + endStringSeq
+	queryImage       = "1735158529" // firstImage
+)
+
+// mayShowPictures reports whether the environment names a terminal that Run asks for pictures. The others are
+// not asked, and get the bytes they always got. It is no over SSH and in a multiplexer, whatever terminal is
+// outside: a picture is much to send, and what is between may drop it or leave it behind.
+func mayShowPictures(getenv func(string) string) bool {
+	for _, name := range []string{"SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "TMUX", "STY"} {
+		if getenv(name) != "" {
+			return false
+		}
+	}
+	term, program := strings.ToLower(getenv("TERM")), strings.ToLower(getenv("TERM_PROGRAM"))
+	for _, name := range []string{term, program} {
+		if strings.HasPrefix(name, "tmux") || strings.HasPrefix(name, "screen") {
+			return false
+		}
+	}
+	return program == "ghostty" || term == "xterm-ghostty"
+}
+
+// answerLen returns how many bytes of b are an answer about a picture, ESC _ G and text up to ESC \, which b
+// starts with: 0 if it does not, and -1 if the rest of one may still come. One that breaks off ends there.
+func answerLen(b []byte) int {
+	if len(b) < len(graphicsSeq) {
+		if strings.HasPrefix(graphicsSeq, string(b)) {
+			return -1
+		}
+		return 0
+	}
+	if string(b[:len(graphicsSeq)]) != graphicsSeq {
+		return 0
+	}
+	i := len(graphicsSeq)
+	for i < len(b) && b[i] >= 0x20 && b[i] < 0x7f {
+		i++
+	}
+	switch {
+	case i == len(b) || b[i] == 0x1b && i+1 == len(b):
+		return -1
+	case b[i] == 0x1b && b[i+1] == '\\':
+		return i + len(endStringSeq)
+	}
+	return i
+}
+
+// saysPictures reports whether answer, as answerLen measured it, came whole and says yes to queryPicturesSeq.
+func saysPictures(answer []byte) bool {
+	body, whole := bytes.CutSuffix(answer[len(graphicsSeq):], []byte(endStringSeq))
+	control, message, _ := bytes.Cut(body, []byte(";"))
+	return whole && string(message) == "OK" && strings.Contains(","+string(control)+",", ",i="+queryImage+",")
 }
 
 // isProbeReply reports whether a CSI sequence is an answer to one of the probe's questions: the kitty protocol's
@@ -102,6 +161,10 @@ func isProbeReply(params []byte, final byte) bool {
 // and so marks the end of the wait.
 func readProbeAnswers(b []byte) (a probeAnswers, done bool) {
 	for i := 0; i+1 < len(b); i++ {
+		if n := answerLen(b[i:]); n > 0 {
+			a.pictures = a.pictures || saysPictures(b[i:i+n])
+			continue
+		}
 		if b[i] != 0x1b || b[i+1] != '[' {
 			continue
 		}
@@ -145,6 +208,10 @@ func readProbeAnswers(b []byte) (a probeAnswers, done bool) {
 func stripProbeReplies(b []byte) []byte {
 	var typed []byte
 	for i := 0; i < len(b); {
+		if n := answerLen(b[i:]); n > 0 && bytes.HasSuffix(b[i:i+n], []byte(endStringSeq)) {
+			i += n
+			continue
+		}
 		if b[i] == 0x1b && i+1 < len(b) && b[i+1] == '[' {
 			j := i + 2
 			for j < len(b) && b[j] >= 0x20 && b[j] <= 0x3f {
@@ -161,22 +228,28 @@ func stripProbeReplies(b []byte) []byte {
 	return typed
 }
 
-// probe asks the terminal what it has: with askKitty whether it speaks the kitty keyboard protocol, and with
-// askMouse whether it has pointer reports in pixels and how large a cell is in pixels. It writes those questions
+// probe asks the terminal what it has: with askKitty whether it speaks the kitty keyboard protocol, with
+// askMouse whether it has pointer reports in pixels, with askPictures whether it shows pictures, and with either
+// of the last two how large a cell is in pixels. It writes those questions
 // and then a device-attributes query to w, and reads the answers from in. The wait ends when the attributes
 // reply arrives, so a terminal that has none of it answers almost at once; one that answers nothing costs the
 // full timeout.
 //
 // Keys typed during the wait are read along with the replies. They are returned in
 // typed, so that they are not lost.
-func probe(in <-chan []byte, w io.Writer, timeout time.Duration, askKitty, askMouse bool) (a probeAnswers, typed []byte, err error) {
+func probe(in <-chan []byte, w io.Writer, timeout time.Duration, askKitty, askMouse, askPictures bool) (a probeAnswers, typed []byte, err error) {
 	sb := newSequenceBuilder()
 	if askKitty {
 		sb.QueryKeyboardProtocol()
 	}
 	if askMouse {
 		sb.Print(queryMousePixelsSeq)
+	}
+	if askMouse || askPictures {
 		sb.Print(queryCellSizeSeq)
+	}
+	if askPictures {
+		sb.Print(queryPicturesSeq)
 	}
 	sb.QueryDeviceAttributes()
 	if err := sb.Flush(w); err != nil {

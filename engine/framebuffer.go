@@ -19,7 +19,7 @@ type FrameBuffer struct {
 	depth         []float64
 	canvas        *Canvas  // created on first use by Canvas
 	picture       *picture // created by the first Compose at a detail above 1
-	textOnly      bool     // the output takes no pictures, so the Canvas has a detail of 1
+	textOnly      bool     // the output shows no pictures, so the Canvas has a detail of 1
 }
 
 func (fb *FrameBuffer) inBounds(x, y int) bool {

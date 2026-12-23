@@ -28,8 +28,8 @@ const (
 // in the frame, for a picture inside a filled panel.
 //
 // SetDetail cuts a cell into more pixels, up to 4 across and 8 down, where the output can show a picture
-// under the characters, as a web page can. Everything that is said of two pixels to a cell is said of a
-// detail of 1, which is what a canvas has until then.
+// under the characters, as a web page and some terminals can. Everything that is said of two pixels to a
+// cell is said of a detail of 1, which is what a canvas has until then.
 type Canvas struct {
 	// Seamless makes Compose draw solid cells only, with no half-block characters.
 	// Some terminals draw those characters a little short of the cell and leave a
@@ -79,8 +79,9 @@ func (fb *FrameBuffer) Canvas() *Canvas {
 // SetDetail asks for n pixels across a cell and 2n down, and returns how many it got. n is held to 1 to 4,
 // and 1 is what a Canvas starts with, the half blocks of any terminal. Above 1 the pixels are finer than
 // characters can show, so Compose puts them down as a picture under the characters, which only some
-// outputs can show. It gets n in a web page (see glonk.dev/web), in a headless Run with Config.Picture and
-// in a frame made with NewFrameBuffer, for Image to draw, and 1 in any other Run, a terminal's among them.
+// outputs can show. It gets n in a terminal that shows pictures (see Run), in a web page (see
+// glonk.dev/web), in a headless Run with Config.Picture and in a frame made with NewFrameBuffer, for Image
+// to draw, and 1 in any other Run. The answer is the same for the whole of a Run.
 //
 // A change of detail gives the canvas a new Width and Height and empties it. Asked for what it has it does
 // nothing, so a game may ask at the top of every Draw. It is kept when the window changes size.

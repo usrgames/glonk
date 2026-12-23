@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -24,6 +25,10 @@ func TestSignalHelper(t *testing.T) {
 		t.Skip("only runs as a child of the signal tests")
 	}
 
+	if mode == "pictures" {
+		runPictures()
+		return
+	}
 	if mode == "suspend" {
 		fmt.Println("ready")
 		// A process sharing our group, like the `go run` that launched a game.
@@ -98,6 +103,12 @@ func startChildIn(t *testing.T, mode string, attr *syscall.SysProcAttr, ignore .
 		t.Fatal(err)
 	}
 
+	return started(t, cmd, out)
+}
+
+// started is a helper process that was just started, once it says it is ready.
+func started(t *testing.T, cmd *exec.Cmd, out io.Reader) *child {
+	t.Helper()
 	c := &child{cmd: cmd, lines: make(chan string, 16), done: make(chan error, 1)}
 	go func() {
 		sc := bufio.NewScanner(out)

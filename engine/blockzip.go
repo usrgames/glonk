@@ -7,7 +7,7 @@ import (
 
 // blockZip writes a picture whose pixels are blocks as a zlib stream (RFC 1950 and 1951). compress/zlib would
 // have to be given every pixel of every block and find out again that they repeat; this one is told, so its
-// work is that of the small picture, about a tenth of the time.
+// work is that of the small picture, for a longer stream.
 //
 // Everything is one block of the format's fixed codes: a pixel is its bytes, the rest of its row of the block
 // a repeat of them, and a row that is as the one before it a repeat of that.

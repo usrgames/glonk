@@ -800,7 +800,7 @@ func FuzzStripProbeReplies(f *testing.F) {
 	f.Add([]byte("a\x1b_Gi=1735158529;OK\x1b\\b\x1b_Gi=1"))
 
 	f.Fuzz(func(t *testing.T, b []byte) {
-		got := stripProbeReplies(b)
+		got := stripProbeReplies(b, true)
 
 		// What is left is what was typed: some of the input's bytes, in order.
 		if len(got) > len(b) {

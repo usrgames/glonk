@@ -89,6 +89,7 @@ type probeAnswers struct {
 	pixels       bool // it has pointer reports in pixels, mode 1016
 	pictures     bool // it shows pictures, with the kitty graphics protocol
 	cellW, cellH int  // the size of a cell in pixels, or 0 where it did not say
+	all          bool // its device attributes came, which it sends last, so no other answer is on its way
 }
 
 // queryPicturesSeq asks whether the terminal shows pictures: it offers one of a single pixel, which the
@@ -156,10 +157,10 @@ func isProbeReply(params []byte, final byte) bool {
 	return (private && (final == 'u' || final == 'y')) || final == 'c' || final == 't'
 }
 
-// readProbeAnswers scans b for the answers to the probe's questions. done is true if it holds the
+// readProbeAnswers scans b for the answers to the probe's questions. all is true if it holds the
 // device-attributes reply (a CSI sequence ending in c), which every terminal sends after the others, if any,
 // and so marks the end of the wait.
-func readProbeAnswers(b []byte) (a probeAnswers, done bool) {
+func readProbeAnswers(b []byte) (a probeAnswers) {
 	for i := 0; i+1 < len(b); i++ {
 		if n := answerLen(b[i:]); n > 0 {
 			a.pictures = a.pictures || saysPictures(b[i:i+n])
@@ -195,20 +196,21 @@ func readProbeAnswers(b []byte) (a probeAnswers, done bool) {
 				a.cellW, a.cellH = w, h
 			}
 		case final == 'c':
-			done = true
+			a.all = true
 		}
 		i = j
 	}
-	return a, done
+	return a
 }
 
 // stripProbeReplies returns b without the probe's replies, so what is left is what
 // was typed. It follows the same rules as readProbeAnswers, and a reply cut off at
-// the end of b is kept, since it cannot be told apart from the start of a key.
-func stripProbeReplies(b []byte) []byte {
+// the end of b is kept, since it cannot be told apart from the start of a key. An answer about a picture is one
+// only where that was asked, with askPictures.
+func stripProbeReplies(b []byte, askPictures bool) []byte {
 	var typed []byte
 	for i := 0; i < len(b); {
-		if n := answerLen(b[i:]); n > 0 && bytes.HasSuffix(b[i:i+n], []byte(endStringSeq)) {
+		if n := answerLen(b[i:]); askPictures && n > 0 && bytes.HasSuffix(b[i:i+n], []byte(endStringSeq)) {
 			i += n
 			continue
 		}
@@ -230,10 +232,9 @@ func stripProbeReplies(b []byte) []byte {
 
 // probe asks the terminal what it has: with askKitty whether it speaks the kitty keyboard protocol, with
 // askMouse whether it has pointer reports in pixels, with askPictures whether it shows pictures, and with either
-// of the last two how large a cell is in pixels. It writes those questions
-// and then a device-attributes query to w, and reads the answers from in. The wait ends when the attributes
-// reply arrives, so a terminal that has none of it answers almost at once; one that answers nothing costs the
-// full timeout.
+// of the last two how large a cell is in pixels. It writes those questions and then a device-attributes query to
+// w, and reads the answers from in. The wait ends when the attributes reply arrives, so a terminal that has none
+// of it answers almost at once; one that answers nothing costs the full timeout.
 //
 // Keys typed during the wait are read along with the replies. They are returned in
 // typed, so that they are not lost.
@@ -265,16 +266,14 @@ func probe(in <-chan []byte, w io.Writer, timeout time.Duration, askKitty, askMo
 		select {
 		case b, ok := <-in:
 			if !ok {
-				a, _ := readProbeAnswers(got)
-				return a, stripProbeReplies(got), nil
+				return readProbeAnswers(got), stripProbeReplies(got, askPictures), nil
 			}
 			got = append(got, b...)
-			if a, done := readProbeAnswers(got); done {
-				return a, stripProbeReplies(got), nil
+			if a := readProbeAnswers(got); a.all {
+				return a, stripProbeReplies(got, askPictures), nil
 			}
 		case <-timer.C:
-			a, _ := readProbeAnswers(got)
-			return a, stripProbeReplies(got), nil
+			return readProbeAnswers(got), stripProbeReplies(got, askPictures), nil
 		}
 	}
 }

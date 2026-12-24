@@ -46,8 +46,8 @@ func TestParseProbeReply(t *testing.T) {
 
 // parseProbeReply is readProbeAnswers as the kitty tests read it: whether the protocol was answered, and the wait is over.
 func parseProbeReply(b []byte) (kitty, done bool) {
-	a, done := readProbeAnswers(b)
-	return a.kitty, done
+	a := readProbeAnswers(b)
+	return a.kitty, a.all
 }
 
 // probeKitty is probe asking the kitty question alone.
@@ -216,7 +216,7 @@ func TestStripProbeReplies(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := string(stripProbeReplies([]byte(tt.in))); got != tt.want {
+			if got := string(stripProbeReplies([]byte(tt.in), false)); got != tt.want {
 				t.Errorf("wanted %q, got %q", tt.want, got)
 			}
 		})
@@ -299,13 +299,13 @@ func TestReadProbeAnswersAboutTheMouse(t *testing.T) {
 		{"cut off before the end", "\x1b[?1016;2$y\x1b[6;34;1", true, 0, 0, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			a, done := readProbeAnswers([]byte(tt.in))
-			if a.pixels != tt.pixels || a.cellW != tt.cellW || a.cellH != tt.cellH || done != tt.done {
-				t.Errorf("wanted pixels %v, a cell %d x %d and done %v, got %+v and %v", tt.pixels, tt.cellW, tt.cellH, tt.done, a, done)
+			a := readProbeAnswers([]byte(tt.in))
+			if a.pixels != tt.pixels || a.cellW != tt.cellW || a.cellH != tt.cellH || a.all != tt.done {
+				t.Errorf("wanted pixels %v, a cell %d x %d and done %v, got %+v", tt.pixels, tt.cellW, tt.cellH, tt.done, a)
 			}
 		})
 	}
-	if got := string(stripProbeReplies([]byte("a\x1b[?1016;2$yb\x1b[6;34;16tc\x1b[?62cd"))); got != "abcd" {
+	if got := string(stripProbeReplies([]byte("a\x1b[?1016;2$yb\x1b[6;34;16tc\x1b[?62cd"), false)); got != "abcd" {
 		t.Errorf("wanted the mouse answers taken out of what was typed, got %q", got)
 	}
 }
@@ -339,6 +339,33 @@ func TestProbeAsksWhatItIsAsked(t *testing.T) {
 	}
 }
 
+// The answer about pictures is taken out of what was typed however the wait ends.
+func TestProbeKeepsTheAnswerAboutPicturesOutOfTheKeys(t *testing.T) {
+	closed := make(chan []byte, 1)
+	closed <- []byte("x" + yesPictures + "y")
+	close(closed)
+	for name, tt := range map[string]struct {
+		in  <-chan []byte
+		all bool
+	}{
+		"answered":        {feed("x"+yesPictures, "y\x1b[?62c"), true},
+		"no more answers": {feed("x" + yesPictures + "y"), false},
+		"no more input":   {closed, false},
+	} {
+		a, typed, err := probe(tt.in, &bytes.Buffer{}, 50*time.Millisecond, true, false, true)
+		if err != nil || !a.pictures || a.all != tt.all || string(typed) != "xy" {
+			t.Errorf("%s: wanted a yes, all %v and xy typed, got %+v, %q, %v", name, tt.all, a, typed, err)
+		}
+	}
+}
+
+// Where pictures were not asked about, what looks like an answer was typed or pasted.
+func TestStripProbeRepliesKeepsAnAnswerToNoQuestion(t *testing.T) {
+	if got := string(stripProbeReplies([]byte("a"+yesPictures+"b\x1b[?62c"), false)); got != "a"+yesPictures+"b" {
+		t.Errorf("wanted all but the device attributes left as typed, got %q", got)
+	}
+}
+
 // yesPictures is what a terminal that shows pictures answers.
 const yesPictures = "\x1b_Gi=1735158529;OK\x1b\\"
 
@@ -362,11 +389,11 @@ func TestReadProbeAnswersAboutPictures(t *testing.T) {
 		{"broken off", "\x1b_Gi=1735158529;OK\x1b[?62c", false, true, "\x1b_Gi=1735158529;OK"},
 		{"Alt and an underscore", "\x1b_\x1b[?62c", false, true, "\x1b_"},
 	} {
-		a, done := readProbeAnswers([]byte(tt.in))
-		if a.pictures != tt.pictures || done != tt.done {
-			t.Errorf("%s: wanted pictures %v and done %v, got %v and %v", tt.name, tt.pictures, tt.done, a.pictures, done)
+		a := readProbeAnswers([]byte(tt.in))
+		if a.pictures != tt.pictures || a.all != tt.done {
+			t.Errorf("%s: wanted pictures %v and done %v, got %v and %v", tt.name, tt.pictures, tt.done, a.pictures, a.all)
 		}
-		if got := string(stripProbeReplies([]byte(tt.in))); got != tt.typed {
+		if got := string(stripProbeReplies([]byte(tt.in), true)); got != tt.typed {
 			t.Errorf("%s: wanted %q left as typed, got %q", tt.name, tt.typed, got)
 		}
 	}

@@ -279,6 +279,36 @@ func TestRunDropsALateAnswerAboutPictures(t *testing.T) {
 	}
 }
 
+// Once the terminal has answered, what looks like the start of an answer is keys: with LegacyKeys Alt+_ comes so,
+// and it and the keys after it are not held back.
+func TestRunReadsAltUnderscoreAsKeysOnceItWasAnswered(t *testing.T) {
+	master, slave := openPty(t)
+	asGhostty(t)
+	written := collect(master)
+	game := &fineGame{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(ctx, game, Config{FPS: 60, Width: 20, Height: 5, LegacyKeys: true, Input: slave, Output: slave})
+	}()
+	waitFor(t, "the question", func() bool { return strings.Contains(written(), queryPicturesSeq) })
+	if _, err := master.WriteString("\x1b[6;16;8t" + yesPictures + "\x1b[?62;22c"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "a picture", func() bool { return game.detail.Load() == 2 })
+	if _, err := master.WriteString("\x1b_Gab"); err != nil {
+		t.Fatal(err)
+	}
+	keys := func() string { s, _ := game.keys.Load().(string); return s }
+	waitFor(t, "the last key", func() bool { return strings.HasSuffix(keys(), "b") })
+	if got := keys(); got != "95 71 97 98 Gab" {
+		t.Errorf("wanted Alt+_ and the keys after it, got %q", got)
+	}
+	cancel()
+	finished(t, done)
+}
+
 // A window whose cells change size, by a zoomed font or on another screen, has the picture drawn at the new one,
 // though it has as many cells as before; a game that shows none does not ask.
 func TestRunDrawsThePictureAgainForAnotherCellSize(t *testing.T) {

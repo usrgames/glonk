@@ -142,7 +142,10 @@ func (p *vpictures) command(v *vterm, b []byte) {
 	if n == foreignImage {
 		v.t.Fatalf("wanted another program's image to stay")
 	}
-	p.images[n] = img // in place of the one it had
+	if _, there := p.images[n]; there {
+		fail("wanted the image that has the number deleted first: Ghostty before 1.4 goes on showing it")
+	}
+	p.images[n] = img
 }
 
 // screen is what the images show of w by h cells, pixel by pixel of the screen, 0 where none is. soft is an

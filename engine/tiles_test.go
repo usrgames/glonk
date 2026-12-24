@@ -221,11 +221,11 @@ func TestTilesSendsOnlyWhatChanged(t *testing.T) {
 
 	c.Set(16*2, 8*4, RGB(1, 2, 3)) // the first pixel of the middle tile
 	c.Compose()
-	play("a pixel", "[4]", "[]")
+	play("a pixel", "[4]", "[4]")
 
 	c.Set(16*2-1, 8*4-1, RGB(1, 2, 3)) // and the last of the one before it
 	c.Compose()
-	play("another", "[0]", "[]")
+	play("another", "[0]", "[0]")
 
 	fb.Set(0, 0, Cell{Character: 'a', Background: fb.At(0, 0).Background})
 	play("a letter over it", "[]", "[]")
@@ -238,7 +238,7 @@ func TestTilesSendsOnlyWhatChanged(t *testing.T) {
 	play("a tile covered", "[]", "[8]")
 
 	fb.Set(39, 0, BlankCell)
-	play("a cell covered", "[2]", "[]")
+	play("a cell covered", "[2]", "[2]")
 
 	fb.Clear()
 	play("no picture", "[]", "[0 1 2 3 4 5 6 7]")
@@ -261,7 +261,7 @@ func TestTilesSendsOnlyWhatChanged(t *testing.T) {
 	}
 	c.Set(2, 0, gold)
 	c.Compose()
-	play("after a failed write and a good one", "[0]", "[]")
+	play("after a failed write and a good one", "[0]", "[0]")
 }
 
 // A tile that is of one color goes as one pixel, and only one with a part that is no picture goes with an alpha.
@@ -383,6 +383,21 @@ func TestTilesOfAVeryLargeWindow(t *testing.T) {
 }
 
 // A terminal that shows pictures gets, for a frame without one, the bytes any other does.
+func TestDrawnCell(t *testing.T) {
+	for _, tt := range []struct{ w, h, cells, wantW, wantH int }{
+		{16, 34, 160 * 53, 16, 34},
+		{16, 32, maxPixels / (16 * 32), 16, 32}, // as much as is drawn in full
+		{16, 32, maxPixels/(16*32) + 1, 8, 16},  // and a cell more
+		{17, 35, maxPixels / (8 * 8), 5, 9},     // halves are rounded up
+		{10000, 10000, 1, maxCellW, maxCellH},   // no terminal has these
+		{16, 32, maxPixels + 1, 1, 1},           // more cells than pixels to draw: it has to come to an end
+	} {
+		if w, h := drawnCell(tt.w, tt.h, tt.cells); w != tt.wantW || h != tt.wantH {
+			t.Errorf("a cell of %d by %d, %d of them: wanted it drawn at %d by %d, got %d by %d", tt.w, tt.h, tt.cells, tt.wantW, tt.wantH, w, h)
+		}
+	}
+}
+
 func TestTilesOfAFrameWithoutAPictureChangeNothing(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 5))
 	fb := randomFrame(t, rng, 30, 12)

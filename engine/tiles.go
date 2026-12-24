@@ -9,8 +9,8 @@ import (
 )
 
 // A picture is sent in tiles of this many cells, each an image of its own, so that only the ones that changed
-// go again. Larger ones resend more for a small change. Smaller ones cost the terminal more, which makes each
-// image anew: a full screen of tiles half as large took it four times as long as one of these.
+// go again. Larger ones resend more for a small change, and smaller ones are more images for the terminal to
+// make anew.
 const (
 	tileCols = 16
 	tileRows = 8
@@ -24,8 +24,9 @@ const (
 )
 
 // maxPixels is the most of the terminal's pixels a window's picture is drawn with, a little more than a large
-// laptop screen has. A terminal needs most of a frame's time to take in more, so in a larger window the picture is
-// drawn at half the size, or half of that, and the terminal stretches it: an edge is then two pixels soft.
+// laptop screen has. The terminal has to take in every one of them in a frame's time, so in a larger window the
+// picture is drawn at half the size, or half of that, and the terminal stretches it: an edge is then two pixels
+// soft.
 const maxPixels = 8 << 20
 
 // firstImage is the number of the first tile's image. The numbers are glonk's own ("glk" and up), because a
@@ -114,10 +115,7 @@ func (t *tiles) appendChanges(sb *sequenceBuilder, fb *FrameBuffer, width, heigh
 	if t.cellW > 0 && t.cellH > 0 {
 		as.cellW, as.cellH = t.cellW, t.cellH
 	}
-	as.cellW, as.cellH = min(as.cellW, maxCellW), min(as.cellH, maxCellH)
-	for as.cellW*as.cellH*width*height > maxPixels {
-		as.cellW, as.cellH = (as.cellW+1)/2, (as.cellH+1)/2
-	}
+	as.cellW, as.cellH = drawnCell(as.cellW, as.cellH, width*height)
 	// Never less than the pixels of the picture, or some would be left out.
 	as.cellW, as.cellH = max(as.cellW, n), max(as.cellH, 2*n)
 	same := as == t.as
@@ -140,6 +138,16 @@ func (t *tiles) appendChanges(sb *sequenceBuilder, fb *FrameBuffer, width, heigh
 	return true
 }
 
+// drawnCell returns the size that a cell of w by h pixels is drawn at in a window of so many cells: its own, or
+// less where that would be too much.
+func drawnCell(w, h, cells int) (int, int) {
+	w, h = min(w, maxCellW), min(h, maxCellH)
+	for w*h*cells > maxPixels && max(w, h) > 1 {
+		w, h = (w+1)/2, (h+1)/2
+	}
+	return w, h
+}
+
 // sameRows reports whether a and b have the same rows, of width bytes every stride.
 func sameRows(a, b []byte, width, stride, rows int) bool {
 	for at := 0; at < rows*stride; at += stride {
@@ -151,8 +159,9 @@ func sameRows(a, b []byte, width, stride, rows int) bool {
 }
 
 // appendTile sends the image of tile i, the w by h cells at (x, y), whose part of the picture starts at pixels.
-// The terminal puts it in place of the one it has with that number, which it forgets, in one step. A tile that
-// shows nothing has no image.
+// The one that the terminal has with that number is deleted first, in the same update: the protocol says that a
+// new one takes its place, but Ghostty before 1.4 keeps showing it under the new one, and more of them every
+// frame. A tile that shows nothing has no image.
 func (t *tiles) appendTile(sb *sequenceBuilder, i, x, y, w, h int, pixels []byte) {
 	n, stride := t.as.detail, t.as.stride
 	first := binary.LittleEndian.Uint32(pixels)
@@ -166,15 +175,17 @@ func (t *tiles) appendTile(sb *sequenceBuilder, i, x, y, w, h int, pixels []byte
 			some = some || px>>24 != 0
 		}
 	}
+	t.appendDeleteTile(sb, i)
 	if !some {
-		t.appendDeleteTile(sb, i)
 		return
 	}
 	t.have[i] = true
 
 	cols, rows := t.wide[:n*w], t.high[:2*n*h]
 	if flat {
-		cols, rows = cols[:1], rows[:1] // one pixel, which looks the same stretched
+		// One pixel, which looks the same stretched. Ghostty stretches it over the tile; the protocol lets a
+		// terminal keep its shape instead, so look at one before it is added to mayShowPictures.
+		cols, rows = cols[:1], rows[:1]
 		cols[0], rows[0] = 1, 1
 	} else {
 		// A cell need not divide by the pixels in it: one is then a pixel of the terminal's larger than the next.

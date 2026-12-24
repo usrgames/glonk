@@ -19,7 +19,7 @@ At 160 by 53 cells of 16 by 34 screen pixels, on an M1 Max busy with other work,
 
 | Frame | Half blocks | A detail of 2 |
 |---|---|---|
-| The whole picture moves | 0.08 ms, 26 KB | 1.2 ms, 151 KB |
+| The whole picture moves | 0.08 ms, 26 KB | 1.3 ms, 152 KB |
 | A small part of it moves | 0.01 ms, 0.5 KB | 0.3 ms, 10 KB |
 | Nothing moves | 0.01 ms, nothing sent | 0.2 ms, nothing sent |
 

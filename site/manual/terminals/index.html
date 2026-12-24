@@ -90,7 +90,7 @@
 <li><strong>Otherwise it is sent as the nearest of the palette colors 16 to 255.</strong></li>
 <li><strong>Inside tmux or over ssh, <code>COLORTERM</code> often does not arrive.</strong> Export <code>COLORTERM=truecolor</code>, or set <code>Config.Colors</code> to <code>engine.ColorsTrue</code>.</li>
 <li><strong>Forcing true color on a terminal that cannot show it</strong> gives wrong colors. <code>engine.Colors256</code> turns it off.</li>
-<li><strong>A palette color is always sent as the palette color,</strong> so colors 0 to 15 follow the player&#39;s theme.</li>
+<li><strong>A palette color is sent as the palette color,</strong> so colors 0 to 15 follow the player&#39;s theme. In a picture it is not: see below.</li>
 <li><strong>Apple&#39;s Terminal does not set <code>COLORTERM</code>,</strong> and keeps the 256-color look.</li>
 <li><strong><code>engine.Probe</code></strong> says before a game starts whether there is a terminal at all, whether it has true color and reports key releases, and its size.</li>
 </ul>

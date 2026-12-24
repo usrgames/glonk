@@ -332,6 +332,7 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	var typed []byte // keys pressed while the probe waited
 	var answers probeAnswers
 	askPictures := !tty.headless && trueColor && mayShowPictures(os.Getenv)
+	askedFor := tty.windowSize() // the window that the size of a cell was asked for
 	if askKitty, askMouse := !cfg.LegacyKeys, cfg.Mouse; !tty.headless && (askKitty || askMouse || askPictures) {
 		answers, typed, err = probe(input, tty.out, probeTimeout, askKitty, askMouse, askPictures)
 		if err != nil {
@@ -360,7 +361,7 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	in := newInput(exact)
 	keys := newInputFeed(in)
 	keys.canSuspend = tty.canSuspend()
-	keys.parser.pictures = askPictures // the answer can also come after the probe gave up on it
+	keys.parser.pictures = askPictures && !answers.all // the answer is still to come, when the probe gave up on it
 	defer keys.stop()
 
 	// Only the cells that changed are sent to a terminal; to anything else every
@@ -373,7 +374,6 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	if tty.tiles != nil {
 		in.setCellSize(answers.cellW, answers.cellH) // the mouse keeps it, and hears when it changes
 	}
-	askedFor := tty.windowSize() // the window that the size of a cell was asked for
 
 	// suspend hands the terminal back, stops the process until the shell continues
 	// it, then takes the terminal over again.

@@ -142,7 +142,7 @@ func (t *tiles) appendChanges(sb *sequenceBuilder, fb *FrameBuffer, width, heigh
 // less where that would be too much.
 func drawnCell(w, h, cells int) (int, int) {
 	w, h = min(w, maxCellW), min(h, maxCellH)
-	for w*h*cells > maxPixels && max(w, h) > 1 {
+	for int64(w)*int64(h)*int64(cells) > maxPixels && max(w, h) > 1 { // an int may have 32 bits
 		w, h = (w+1)/2, (h+1)/2
 	}
 	return w, h

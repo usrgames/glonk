@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-24
+
+On top of 0.19.0 this release draws finer pixels in Ghostty too, for a game that asks for them. Nothing was removed or renamed, and no new name was added. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.19.0.
+
 ### Added
 
 - `Canvas.SetDetail` gives finer pixels in a terminal too, where it can show a picture under the characters: in Ghostty, with true color, and not over SSH nor in tmux or screen (#202). `Run` asks the terminal at the start, with the kitty graphics protocol, and any other terminal gets a detail of 1, as before. See [Pictures under the characters](docs/terminals.md#pictures-under-the-characters).
@@ -488,7 +492,8 @@ The first release. The API is pre-1.0 and may still change. The README lists the
 - Three example programs (`bounce2d`, `cube3d` and a model `viewer`), runnable examples in the package documentation, fuzz tests for the parsers, rasterizers and clipping, and a test that keeps the documentation complete.
 - Continuous integration (format, vet and race tests on Linux and macOS for Go 1.26 and 1.27, cross-compilation, 32-bit tests), Dependabot, a security policy and contributing notes.
 
-[Unreleased]: https://github.com/usrgames/glonk/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/usrgames/glonk/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/usrgames/glonk/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/usrgames/glonk/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/usrgames/glonk/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/usrgames/glonk/compare/v0.16.3...v0.17.0

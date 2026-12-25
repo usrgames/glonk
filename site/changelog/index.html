@@ -47,6 +47,7 @@
 <p>Contents</p>
 <ul role="list">
 <li><a href="#unreleased">Unreleased</a></li>
+<li><a href="#0200---2026-12-24">0.20.0 - 2026-12-24</a></li>
 <li><a href="#0190---2026-12-23">0.19.0 - 2026-12-23</a></li>
 <li><a href="#0180---2026-12-22">0.18.0 - 2026-12-22</a></li>
 <li><a href="#0170---2026-12-08">0.17.0 - 2026-12-08</a></li>
@@ -73,7 +74,9 @@
 </nav>
 
 <article class="text" id="text">
-<h2 id="unreleased"><a href="https://github.com/usrgames/glonk/compare/v0.19.0...HEAD">Unreleased</a></h2>
+<h2 id="unreleased"><a href="https://github.com/usrgames/glonk/compare/v0.20.0...HEAD">Unreleased</a></h2>
+<h2 id="0200---2026-12-24"><a href="https://github.com/usrgames/glonk/compare/v0.19.0...v0.20.0">0.20.0</a> - 2026-12-24</h2>
+<p>On top of 0.19.0 this release draws finer pixels in Ghostty too, for a game that asks for them. Nothing was removed or renamed, and no new name was added. The module needs the same versions of <code>golang.org/x/sys</code> and <code>golang.org/x/term</code> as 0.19.0.</p>
 <h3 id="added">Added</h3>
 <ul>
 <li><code>Canvas.SetDetail</code> gives finer pixels in a terminal too, where it can show a picture under the characters: in Ghostty, with true color, and not over SSH nor in tmux or screen (#202). <code>Run</code> asks the terminal at the start, with the kitty graphics protocol, and any other terminal gets a detail of 1, as before. See <a href="/manual/terminals/#pictures-under-the-characters">Pictures under the characters</a>.</li>

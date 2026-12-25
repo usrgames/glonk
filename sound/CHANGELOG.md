@@ -4,6 +4,10 @@ The changes to `glonk.dev/sound`, a module of its own with its own versions, tag
 
 ## [Unreleased]
 
+### Fixed
+
+- In a browser every sound had gaps: the last 128 of each 2048 frames were silent, a gap of 2.7 ms 23 times a second. `Open` kept 40 ms of the mix ready, 1920 frames, and a browser takes 2048 at a time. It now keeps 2048 there. A sound starts up to 3 ms later in a browser, and nothing changes on a machine's own device.
+
 ## [0.1.1] - 2026-12-02
 
 A fix for the browser: a game that opens sound on a page without AudioWorklet no longer stops before its first frame. Nothing was removed, renamed or changed.

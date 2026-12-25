@@ -111,6 +111,8 @@ jobs:
       # runner's may be, so it gets none.
       - name: test web as a page runs it
         run: GOOS=js GOARCH=wasm go test -exec "env -i $(command -v node) $(go env GOROOT)/lib/wasm/wasm_exec_node.js" ./web
+      - name: test sound as a page plays it
+        run: cd sound && GOOS=js GOARCH=wasm go test -exec "env -i $(command -v node) $(go env GOROOT)/lib/wasm/wasm_exec_node.js" -run InABrowser .
 
   # Mistakes that go vet does not find. The version of the tool is pinned in the Makefile.
   staticcheck:

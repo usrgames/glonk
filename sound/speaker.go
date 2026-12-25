@@ -64,7 +64,7 @@ func Open(m *Mixer) (*Speaker, error) {
 		}
 	}
 	player := ctx.NewPlayer(&mixReader{m: m})
-	player.SetBufferSize(frameBytes * int(buffered*Rate/time.Second))
+	player.SetBufferSize(frameBytes * readAhead(runtime.GOOS))
 	player.Play()
 	kept = &Speaker{ctx: ctx, player: player}
 	return kept, nil
@@ -78,6 +78,16 @@ func deviceBuffer(goos string) time.Duration {
 		return 0
 	}
 	return buffered
+}
+
+// readAhead is how many frames of the mix are kept ready for the device on goos. A browser takes 2048
+// at a time, oto's own size, and what is not ready is silence: with 40 ms, 1920 frames, the last 128
+// of each turn were, a gap 23 times a second.
+func readAhead(goos string) int {
+	if goos == "js" {
+		return 2048
+	}
+	return int(buffered * Rate / time.Second)
 }
 
 // Close stops the speaker. Sound does not play again in this program.

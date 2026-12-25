@@ -60,4 +60,7 @@ func TestDeviceBuffer(t *testing.T) {
 	if got := deviceBuffer("darwin"); got != buffered {
 		t.Errorf("wanted %v on a machine, got %v", buffered, got)
 	}
+	if got := readAhead("darwin"); got != 1920 {
+		t.Errorf("wanted 40 ms of frames ready on a machine, got %d", got)
+	}
 }

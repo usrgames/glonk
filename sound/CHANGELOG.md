@@ -4,6 +4,10 @@ The changes to `glonk.dev/sound`, a module of its own with its own versions, tag
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-24
+
+A fix for the browser: sounds there no longer have gaps. Nothing was removed, renamed or changed.
+
 ### Fixed
 
 - In a browser every sound had gaps: the last 128 of each 2048 frames were silent, a gap of 2.7 ms 23 times a second. `Open` kept 40 ms of the mix ready, 1920 frames, and a browser takes 2048 at a time. It now keeps 2048 there. A sound starts up to 3 ms later in a browser, and nothing changes on a machine's own device.
@@ -29,6 +33,7 @@ The first release: sounds placed in a scene, mixed, and played on the sound devi
 - `Open` plays a mixer on the sound device through [oto](https://github.com/ebitengine/oto), with no C compiler on macOS and Linux. Where there is no device it returns an error, and the game plays on in silence.
 - `examples/listen`, three sounds to walk among, and [the Sound guide](https://glonk.dev/manual/sound/).
 
-[Unreleased]: https://github.com/usrgames/glonk/compare/sound/v0.1.1...HEAD
+[Unreleased]: https://github.com/usrgames/glonk/compare/sound/v0.1.2...HEAD
+[0.1.2]: https://github.com/usrgames/glonk/compare/sound/v0.1.1...sound/v0.1.2
 [0.1.1]: https://github.com/usrgames/glonk/compare/sound/v0.1.0...sound/v0.1.1
 [0.1.0]: https://github.com/usrgames/glonk/releases/tag/sound/v0.1.0

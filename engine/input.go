@@ -276,6 +276,7 @@ type inputFeed struct {
 	timer      *time.Timer
 	canSuspend bool // whether Ctrl-Z may stop the program
 	refresh    bool // the window came back to the front since refreshNeeded was last asked
+	down       bool // the key pressed last may still be down (see awaitRelease)
 }
 
 func newInputFeed(in *Input) *inputFeed {
@@ -320,6 +321,32 @@ func (f *inputFeed) reset() {
 	f.in.releaseAll()
 }
 
+// releaseTimeout is how long Run waits on Windows for a key to be let go before it hands the terminal
+// back. A key that is tapped is down for about 100 ms, so one still down after this is being held.
+const releaseTimeout = 300 * time.Millisecond
+
+// awaitRelease reads input until the key pressed last is let go, if it may still be down, or until timeout.
+// What else is typed meanwhile is dropped.
+//
+// Windows Terminal 1.25 takes a press for a repeat when it is of the key it last saw go down, and it only
+// sees keys while a program has the keyboard protocol on. So a key let go after Run and before the next
+// program turns the protocol on is still down to it, and its next press is a repeat there, however much
+// later. No escape sequence makes it forget.
+func (f *inputFeed) awaitRelease(input <-chan []byte, timeout time.Duration) {
+	late := time.After(timeout)
+	for f.down {
+		select {
+		case b, ok := <-input:
+			if !ok {
+				return
+			}
+			f.feed(b, time.Now())
+		case <-late:
+			return
+		}
+	}
+}
+
 // usePixels reads pointer reports from now on as pixels, a cell being w by h of them, for a terminal that
 // was asked for mode 1016.
 func (f *inputFeed) usePixels(w, h int) {
@@ -351,6 +378,12 @@ func (f *inputFeed) apply(events []keyEvent, now time.Time) inputAction {
 	for _, e := range events {
 		if e.kind == kindFocusGained {
 			f.refresh = true
+		}
+		switch e.kind {
+		case kindPress, kindRepeat:
+			f.down = true
+		case kindRelease, kindFocusLost: // out of focus no release comes
+			f.down = false
 		}
 		switch {
 		case e.key == KeyCtrlC && e.kind != kindRelease:

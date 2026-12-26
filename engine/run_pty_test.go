@@ -413,3 +413,36 @@ func TestSetupAndTeardownLeaveTheTerminalAsTheyFoundIt(t *testing.T) {
 		t.Errorf("wanted the settings back after a Setup that failed, got %+v, was %+v", after, before)
 	}
 }
+
+// Only Windows Terminal needs a key to be let go before Run ends, so on other systems Run ends at once.
+func TestRunOnAnotherSystemDoesNotWaitForARelease(t *testing.T) {
+	master, slave := openPty(t)
+	collect(master)
+	press := func(s string) {
+		if _, err := master.WriteString(s); err != nil {
+			t.Errorf("typing: %v", err)
+		}
+	}
+	press("\x1b[?0u\x1b[?62c") // the answers of a terminal with the kitty keyboard protocol
+	var typed bool
+	var quit time.Time
+	game := scriptedGame{update: func(_ float64, in *Input) error {
+		if !typed {
+			typed = true
+			press("\x1b[13u")
+		}
+		if !in.Started(KeyEnter) {
+			return nil
+		}
+		quit = time.Now()
+		return ErrQuit
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := Run(ctx, game, Config{FPS: 60, Width: 20, Height: 5, Input: slave, Output: slave}); err != nil {
+		t.Fatalf("wanted no error, got %v", err)
+	}
+	if d := time.Since(quit); d >= releaseTimeout {
+		t.Errorf("wanted Run to end at once with the key still down, took %v", d)
+	}
+}

@@ -459,6 +459,11 @@ func extractBase(dir, ref, dest string) (string, error) {
 		}
 		// Links and the rest are not needed to build.
 	}
+	// An archive ends in more empty blocks than the reader takes, and git waits for them to be read
+	// where they do not fit in the pipe, as on Windows.
+	if _, err := io.Copy(io.Discard, pipe); err != nil {
+		return "", err
+	}
 	if err := cmd.Wait(); err != nil {
 		return "", fmt.Errorf("git archive: %w", err)
 	}

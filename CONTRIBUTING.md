@@ -25,7 +25,7 @@ make benchcmp # compare the benchmarks with those of a base, BASE=origin/main un
 make run      # try an example; EXAMPLE=./examples/cube3d picks another
 ```
 
-`make check` is what CI runs, on Linux and macOS with Go 1.26 and 1.27. CI also vets for Windows, FreeBSD and 32-bit ARM, builds for Windows, runs the tests as a 32-bit program, and runs `make lint`. `make vuln` runs in CI too, on every pull request and every week, but does not block a merge. `lint` and `vuln` download their tool the first time, at the version pinned in the `Makefile`; Dependabot does not read that file, so bump the versions by hand now and then.
+`make check` is what CI runs, on Linux and macOS with Go 1.26 and 1.27. CI also runs the tests on Windows, vets for Windows, FreeBSD and 32-bit ARM, builds for Windows, runs the tests as a 32-bit program, and runs `make lint`. `make vuln` runs in CI too, on every pull request and every week, but does not block a merge. `lint` and `vuln` download their tool the first time, at the version pinned in the `Makefile`; Dependabot does not read that file, so bump the versions by hand now and then.
 
 ## Sending a change
 

@@ -285,7 +285,8 @@ func TestGoldenPictures(t *testing.T) {
 			if err != nil {
 				t.Fatalf("no picture to compare with (run with -update to make it): %v", err)
 			}
-			if got != string(want) {
+			// A checkout on Windows may have turned the ends of the lines into CRLF.
+			if want := strings.ReplaceAll(string(want), "\r\n", "\n"); got != want {
 				t.Errorf("wanted the picture in %s\n%s\ngot\n%s", path, want, got)
 			}
 		})

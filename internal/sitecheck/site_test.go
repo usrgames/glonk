@@ -63,7 +63,8 @@ func read(t *testing.T, path ...string) string {
 	if err != nil {
 		t.Fatalf("unable to read %s: %v", filepath.Join(path...), err)
 	}
-	return string(b)
+	// A checkout on Windows may have turned the ends of the lines into CRLF.
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
 // metas returns the content of every <meta name="name"> tag of a page.

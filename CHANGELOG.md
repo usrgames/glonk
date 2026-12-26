@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- CI runs the tests on Windows (#19). Windows stays untested in the guides until it has been tried by hand.
+
 ### Changed
 
 - On Windows `ColorsAuto` is true color, and `Probe` says so. Windows Terminal sets no `COLORTERM`, so it got the 256-color palette. `Colors256` gives that back.

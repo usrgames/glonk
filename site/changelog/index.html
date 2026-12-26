@@ -88,9 +88,11 @@
 <li>On Windows <code>Run</code> and <code>Probe</code> turn on the console&#39;s escape sequences before they write, and put its mode back at the end. A console that had them off printed them as text, and answered no question. One that refuses them is now an error that says to use Windows Terminal.</li>
 <li>On Windows nothing reads the console once <code>Run</code> or <code>Probe</code> has returned. The reader that was left behind took the keys of the next <code>Run</code>, or of the program&#39;s own input.</li>
 <li>On Windows Ctrl+Z no longer ends the input. After it, no key arrived for the rest of the run.</li>
+<li>On Windows, where the terminal reports releases, <code>Run</code> waits up to 300 ms at the end for the key pressed last to be let go. Windows Terminal 1.25 takes the next press of a key for a repeat when the key came up between two programs, so <code>Started</code> missed it: a game opened with Enter could do nothing on the first Enter.</li>
 </ul>
 <h3 id="check-before-upgrading">Check before upgrading</h3>
 <ul>
+<li>On Windows <code>Run</code> can return up to 300 ms later when a key is down at the end, and what is typed in that time is dropped.</li>
 <li>A program that turned the escape sequences of a Windows console on itself need not any more. Doing so does no harm.</li>
 <li>On every other system the terminal gets the same bytes as before.</li>
 </ul>

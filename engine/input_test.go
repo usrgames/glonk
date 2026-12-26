@@ -801,3 +801,60 @@ func TestInputFeedWaitsForTheRestOfAnAnswer(t *testing.T) {
 		t.Errorf("wanted Alt and an underscore waited for no longer than a key")
 	}
 }
+
+// Run waits for the last key pressed to be let go only while one is down, and never longer than it is told.
+func TestAwaitRelease(t *testing.T) {
+	const enter, enterAgain, enterUp, x = "\x1b[13u", "\x1b[13;1:2u", "\x1b[13;1:3u", "\x1b[120u"
+	tests := []struct {
+		name          string
+		before, after []string // what is typed before the wait, and during it
+		waits         bool     // whether it takes all the time it is given
+	}{
+		{"nothing typed", nil, nil, false},
+		{"let go before", []string{enter, enterUp}, nil, false},
+		{"let go meanwhile", []string{enter}, []string{enterAgain, enterUp}, false},
+		{"held since before, let go meanwhile", []string{enterAgain}, []string{enterUp}, false},
+		{"a release cut in two", []string{enter}, []string{enterUp[:4], enterUp[4:]}, false},
+		{"ctrl-c let go meanwhile", []string{"\x1b[99;5u"}, []string{"\x1b[99;5:3u"}, false},
+		{"held", []string{enter, enterAgain}, []string{enterAgain}, true},
+		{"let go with another still down", []string{x, enter, enterUp}, nil, false},
+		{"pressed again meanwhile", []string{enter}, []string{enterUp + x}, true},
+		{"the window left the front", []string{enter, "\x1b[O"}, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			keys := newInputFeed(newInput(true))
+			for _, chunk := range tt.before {
+				keys.feed([]byte(chunk), time.Now())
+			}
+			input := make(chan []byte, len(tt.after))
+			for _, chunk := range tt.after {
+				input <- []byte(chunk)
+			}
+			limit := 50 * time.Millisecond
+			if !tt.waits {
+				limit = 10 * time.Second
+			}
+			start := time.Now()
+			keys.awaitRelease(input, limit)
+			if d := time.Since(start); tt.waits && d < limit || !tt.waits && d > limit/2 {
+				t.Errorf("wanted the whole wait to be %v, took %v of %v", tt.waits, d, limit)
+			}
+			if len(input) > 0 {
+				t.Errorf("wanted what came before the release read, %d chunks were left", len(input))
+			}
+		})
+	}
+
+	t.Run("the input ends", func(t *testing.T) {
+		keys := newInputFeed(newInput(true))
+		keys.feed([]byte(enter), time.Now())
+		input := make(chan []byte)
+		close(input)
+		start := time.Now()
+		keys.awaitRelease(input, 10*time.Second)
+		if d := time.Since(start); d > 5*time.Second {
+			t.Errorf("wanted no wait for an input that has ended, took %v", d)
+		}
+	})
+}

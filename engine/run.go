@@ -258,6 +258,10 @@ func handle(action inputAction, suspend func() error) (done bool, err error) {
 // stack. If the terminal cannot be restored, Run returns that error too, joined to
 // the one that ended the run, if there was one.
 //
+// On Windows, in a terminal that reports releases, Run first waits up to 300 ms for
+// the key pressed last to be let go. Without that, Windows Terminal can report the
+// next press of the key as a repeat, to the next Run or to another program.
+//
 // # Signals
 //
 // Those signals need no handler of your own. After the first one Run stops
@@ -364,6 +368,9 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	keys.canSuspend = tty.canSuspend()
 	keys.parser.pictures = askPictures && !answers.all // the answer is still to come, when the probe gave up on it
 	defer keys.stop()
+	if answers.kitty && runtime.GOOS == "windows" {
+		defer keys.awaitRelease(input, releaseTimeout) // while the terminal still reports releases, so before Teardown
+	}
 
 	// Only the cells that changed are sent to a terminal; to anything else every
 	// frame goes whole.

@@ -17,9 +17,11 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 - On Windows `Run` and `Probe` turn on the console's escape sequences before they write, and put its mode back at the end. A console that had them off printed them as text, and answered no question. One that refuses them is now an error that says to use Windows Terminal.
 - On Windows nothing reads the console once `Run` or `Probe` has returned. The reader that was left behind took the keys of the next `Run`, or of the program's own input.
 - On Windows Ctrl+Z no longer ends the input. After it, no key arrived for the rest of the run.
+- On Windows, where the terminal reports releases, `Run` waits up to 300 ms at the end for the key pressed last to be let go. Windows Terminal 1.25 takes the next press of a key for a repeat when the key came up between two programs, so `Started` missed it: a game opened with Enter could do nothing on the first Enter.
 
 ### Check before upgrading
 
+- On Windows `Run` can return up to 300 ms later when a key is down at the end, and what is typed in that time is dropped.
 - A program that turned the escape sequences of a Windows console on itself need not any more. Doing so does no harm.
 - On every other system the terminal gets the same bytes as before.
 

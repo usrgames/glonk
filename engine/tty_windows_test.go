@@ -235,3 +235,48 @@ func TestRunTwiceOnAConsole(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	run("second")
 }
+
+// In a terminal that reports releases Run ends once the key that ended the game is let go, and the release is
+// not left for the next reader; it does not wait for ever for a key that is held.
+func TestRunOnAConsoleEndsWhenTheLastKeyIsLetGo(t *testing.T) {
+	for _, held := range []bool{false, true} {
+		in, out := openConsole(t)
+		typeInto(t, in, "\x1b[?0u\x1b[?62c") // the answers of a terminal with the kitty keyboard protocol
+		var pressed, quit time.Time
+		game := scriptedGame{update: func(_ float64, input *Input) error {
+			switch {
+			case pressed.IsZero():
+				if !input.Exact() {
+					t.Fatalf("wanted the console taken for a terminal that reports releases")
+				}
+				pressed = time.Now()
+				typeInto(t, in, "\x1b[13u")
+			case input.Started(KeyEnter):
+				quit = time.Now()
+				if !held {
+					time.AfterFunc(80*time.Millisecond, func() { typeInto(t, in, "\x1b[13;1:3u") })
+				}
+				return ErrQuit
+			}
+			return nil
+		}}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err := Run(ctx, game, Config{FPS: 60, Width: 20, Height: 5, Input: in, Output: out})
+		took := time.Since(quit)
+		cancel()
+		if err != nil {
+			t.Fatalf("wanted no error, got %v", err)
+		}
+		if want := 80 * time.Millisecond; !held && (took < want || took >= releaseTimeout) {
+			t.Errorf("wanted Run to end when the key was let go after %v, took %v", want, took)
+		}
+		if held && (took < releaseTimeout || took > time.Second) {
+			t.Errorf("wanted Run to end after %v with the key still held, took %v", releaseTimeout, took)
+		}
+
+		typeInto(t, in, "next")
+		input, stop := readInput(in)
+		receiveAll(t, input, "next")
+		stop()
+	}
+}

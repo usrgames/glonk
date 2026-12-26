@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/term"
 )
 
 func TestResolveSize(t *testing.T) {
@@ -132,7 +130,7 @@ func brokenTerminal(t *testing.T, writeErr error) *terminal {
 	t.Cleanup(func() { r.Close() })
 
 	tty := newTerminal(r, errWriter{writeErr})
-	tty.state = &term.State{}
+	tty.restore = func() error { return errors.New("no mode") }
 	return tty
 }
 

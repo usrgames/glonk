@@ -30,8 +30,11 @@ func TestDetectTrueColor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := detectTrueColor(env(tt.vars)); got != tt.want {
+			if got := detectTrueColor("linux", env(tt.vars)); got != tt.want {
 				t.Errorf("wanted %v, got %v", tt.want, got)
+			}
+			if !detectTrueColor("windows", env(tt.vars)) {
+				t.Errorf("wanted true color on Windows, whatever the environment says")
 			}
 		})
 	}
@@ -44,20 +47,24 @@ func TestColorModeDecidesWhetherToWriteTrueColor(t *testing.T) {
 		name     string
 		mode     ColorMode
 		headless bool
+		goos     string
 		vars     func(string) string
 		want     bool
 	}{
-		{"auto on a true color terminal", ColorsAuto, false, truecolor, true},
-		{"auto on a 256-color terminal", ColorsAuto, false, plain, false},
-		{"auto without a terminal ignores the environment", ColorsAuto, true, truecolor, false},
-		{"256 colors forced on a true color terminal", Colors256, false, truecolor, false},
-		{"true color forced on a plain terminal", ColorsTrue, false, plain, true},
-		{"true color forced without a terminal", ColorsTrue, true, plain, true},
-		{"256 colors forced without a terminal", Colors256, true, truecolor, false},
+		{"auto on a true color terminal", ColorsAuto, false, "linux", truecolor, true},
+		{"auto on a 256-color terminal", ColorsAuto, false, "linux", plain, false},
+		{"auto without a terminal ignores the environment", ColorsAuto, true, "linux", truecolor, false},
+		{"256 colors forced on a true color terminal", Colors256, false, "linux", truecolor, false},
+		{"true color forced on a plain terminal", ColorsTrue, false, "linux", plain, true},
+		{"true color forced without a terminal", ColorsTrue, true, "linux", plain, true},
+		{"256 colors forced without a terminal", Colors256, true, "linux", truecolor, false},
+		{"auto on Windows", ColorsAuto, false, "windows", plain, true},
+		{"auto on Windows without a terminal", ColorsAuto, true, "windows", plain, false},
+		{"256 colors forced on Windows", Colors256, false, "windows", plain, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.mode.useTrueColor(tt.headless, tt.vars); got != tt.want {
+			if got := tt.mode.useTrueColor(tt.headless, tt.goos, tt.vars); got != tt.want {
 				t.Errorf("wanted %v, got %v", tt.want, got)
 			}
 		})

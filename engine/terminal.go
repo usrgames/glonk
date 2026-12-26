@@ -17,8 +17,8 @@ const keyboardFlags = 1 | 2 | 8 | 16
 
 type terminal struct {
 	fd       int
-	sizeFd   int // where Size asks
-	state    *term.State
+	outFd    int          // the output's, or the input's where the output is no file; Size asks it
+	restore  func() error // puts back what Setup changed; nil when it is not set up
 	out      io.Writer
 	keyboard bool   // whether we pushed protocol flags that Teardown must pop
 	mouse    bool   // whether Config.Mouse asked for the pointer, which Setup turns on and Teardown off
@@ -36,9 +36,9 @@ func newTerminal(in *os.File, out io.Writer) *terminal {
 		fd:  int(in.Fd()),
 		out: out,
 	}
-	t.sizeFd = t.fd
+	t.outFd = t.fd
 	if f, ok := out.(*os.File); ok {
-		t.sizeFd = int(f.Fd())
+		t.outFd = int(f.Fd())
 	}
 	return t
 }
@@ -78,19 +78,32 @@ func (t *terminal) Setup() error {
 	if t.headless {
 		return nil
 	}
-	var err error
-	t.state, err = term.MakeRaw(t.fd)
+	restore, err := rawMode(t.fd, t.outFd)
 	if err != nil {
 		return err
 	}
-	err = t.enterSequence().Flush(t.out)
-	if err != nil {
-		// ignoring the restore's error because we care about the flush error more
-		term.Restore(t.fd, t.state)
-		t.state = nil
+	if err := t.enterSequence().Flush(t.out); err != nil {
+		restore() // ignoring its error because we care about the flush error more
 		return err
 	}
+	t.restore = restore
 	return nil
+}
+
+// rawMode puts the terminal in raw mode, with its output reading escape sequences where a
+// system has to be asked for that. in and out are the descriptors of its two ends, and
+// restore puts both back as they were. An error leaves them so.
+func rawMode(in, out int) (restore func() error, err error) {
+	restoreOut, err := enableEscapes(out)
+	if err != nil {
+		return nil, err
+	}
+	state, err := term.MakeRaw(in)
+	if err != nil {
+		restoreOut() // ignoring its error because we care about the first more
+		return nil, err
+	}
+	return func() error { return errors.Join(term.Restore(in, state), restoreOut()) }, nil
 }
 
 // EnableKeyboardProtocol turns on press/repeat/release reporting, plus focus
@@ -165,12 +178,12 @@ func (t *terminal) exitSequence() *sequenceBuilder {
 // Teardown undoes Setup and anything enabled after it. It does nothing if the
 // terminal is not set up, so it is safe to call twice or after a Setup that failed.
 func (t *terminal) Teardown() error {
-	if t.state == nil {
+	if t.restore == nil {
 		return nil
 	}
 	flushErr := t.exitSequence().Flush(t.out)
-	restoreErr := term.Restore(t.fd, t.state)
-	t.state, t.keyboard, t.pixels = nil, false, false
+	restoreErr := t.restore()
+	t.restore, t.keyboard, t.pixels = nil, false, false
 	return errors.Join(flushErr, restoreErr)
 }
 
@@ -179,7 +192,7 @@ func (t *terminal) Size() (int, int, error) {
 	if t.headless {
 		return t.w, t.h, nil
 	}
-	return term.GetSize(t.sizeFd)
+	return term.GetSize(t.outFd)
 }
 
 // windowSize is everything the terminal says of the size of its window: columns, rows and pixels.
@@ -188,6 +201,6 @@ func (t *terminal) windowSize() (size [4]int) {
 		return size
 	}
 	size[0], size[1], _ = t.Size()
-	size[2], size[3] = windowPixels(t.sizeFd)
+	size[2], size[3] = windowPixels(t.outFd)
 	return size
 }

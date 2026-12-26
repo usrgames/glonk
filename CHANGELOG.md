@@ -4,6 +4,21 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- On Windows `ColorsAuto` is true color, and `Probe` says so. Windows Terminal sets no `COLORTERM`, so it got the 256-color palette. `Colors256` gives that back.
+
+### Fixed
+
+- On Windows `Run` and `Probe` turn on the console's escape sequences before they write, and put its mode back at the end. A console that had them off printed them as text, and answered no question. One that refuses them is now an error that says to use Windows Terminal.
+- On Windows nothing reads the console once `Run` or `Probe` has returned. The reader that was left behind took the keys of the next `Run`, or of the program's own input.
+- On Windows Ctrl+Z no longer ends the input. After it, no key arrived for the rest of the run.
+
+### Check before upgrading
+
+- A program that turned the escape sequences of a Windows console on itself need not any more. Doing so does no harm.
+- On every other system the terminal gets the same bytes as before.
+
 ## [0.20.0] - 2026-12-24
 
 On top of 0.19.0 this release draws finer pixels in Ghostty too, for a game that asks for them. Nothing was removed or renamed, and no new name was added. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.19.0.

@@ -378,3 +378,38 @@ func TestRunOnATerminalHasADetailOfOne(t *testing.T) {
 		t.Errorf("wanted a detail of 1 and no picture handed over, got %d and %d", got.Load(), pictures.Load())
 	}
 }
+
+// Teardown puts the terminal's settings back as Setup found them, and a Setup that fails has done so itself.
+func TestSetupAndTeardownLeaveTheTerminalAsTheyFoundIt(t *testing.T) {
+	_, slave := openPty(t)
+	settings := func() unix.Termios {
+		t.Helper()
+		s, err := unix.IoctlGetTermios(int(slave.Fd()), getTermios)
+		if err != nil {
+			t.Fatalf("reading the terminal's settings: %v", err)
+		}
+		return *s
+	}
+	before := settings()
+
+	tty := newTerminal(slave, io.Discard)
+	if err := tty.Setup(); err != nil {
+		t.Fatalf("wanted no error from Setup, got %v", err)
+	}
+	if settings() == before {
+		t.Errorf("wanted Setup to change the terminal's settings")
+	}
+	if err := tty.Teardown(); err != nil {
+		t.Errorf("wanted no error from Teardown, got %v", err)
+	}
+	if after := settings(); after != before {
+		t.Errorf("wanted the settings back after Teardown, got %+v, was %+v", after, before)
+	}
+
+	if err := newTerminal(slave, errWriter{errors.New("no writing")}).Setup(); err == nil {
+		t.Errorf("wanted an error from Setup on a terminal that cannot be written to")
+	}
+	if after := settings(); after != before {
+		t.Errorf("wanted the settings back after a Setup that failed, got %+v, was %+v", after, before)
+	}
+}

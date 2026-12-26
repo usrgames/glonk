@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"time"
 
 	"golang.org/x/term"
@@ -50,7 +51,7 @@ type Config struct {
 	// Colors says whether an RGB color is sent exactly or as the nearest palette
 	// color. The zero value, ColorsAuto, sends it exactly when the environment says the
 	// terminal can show 24-bit colors (COLORTERM=truecolor, which terminals that can
-	// set themselves), and rounded otherwise. Set ColorsTrue where the terminal can
+	// set themselves) and on Windows, and rounded otherwise. Set ColorsTrue where the terminal can
 	// but the environment does not say so, inside tmux or over ssh, say. A Palette
 	// color is always sent as the palette color, so it follows the user's theme.
 	Colors ColorMode
@@ -309,7 +310,7 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	}
 
 	nfb.textOnly = !tty.headless || cfg.Picture == nil // a terminal may still say it shows pictures
-	trueColor := cfg.Colors.useTrueColor(tty.headless, os.Getenv)
+	trueColor := cfg.Colors.useTrueColor(tty.headless, runtime.GOOS, os.Getenv)
 
 	// From here a quit signal must reach the deferred Teardown, not kill the process
 	// with the terminal still taken over.

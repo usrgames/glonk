@@ -87,6 +87,7 @@
 <h2 id="colors">Colors</h2>
 <ul>
 <li><strong>An RGB color is sent exactly</strong> when <code>COLORTERM</code> says the terminal has true color: <code>truecolor</code> or <code>24bit</code>. Terminals that have it set that themselves.</li>
+<li><strong>On Windows it is always sent exactly.</strong> Windows Terminal has true color and does not set <code>COLORTERM</code>.</li>
 <li><strong>Otherwise it is sent as the nearest of the palette colors 16 to 255.</strong></li>
 <li><strong>Inside tmux or over ssh, <code>COLORTERM</code> often does not arrive.</strong> Export <code>COLORTERM=truecolor</code>, or set <code>Config.Colors</code> to <code>engine.ColorsTrue</code>.</li>
 <li><strong>Forcing true color on a terminal that cannot show it</strong> gives wrong colors. <code>engine.Colors256</code> turns it off.</li>

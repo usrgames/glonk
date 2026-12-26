@@ -108,6 +108,11 @@ func retryable(err error) bool {
 	return errors.Is(err, unix.EINTR) || errors.Is(err, unix.EAGAIN)
 }
 
+// enableEscapes has nothing to do: only a Windows console has to be asked.
+func enableEscapes(int) (restore func() error, err error) {
+	return func() error { return nil }, nil
+}
+
 // windowPixels is the size of the terminal fd is, in its own pixels, or 0 by 0 where it does not say.
 func windowPixels(fd int) (w, h int) {
 	ws, err := unix.IoctlGetWinsize(fd, unix.TIOCGWINSZ)

@@ -2,12 +2,11 @@ package engine
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"strings"
 	"testing"
-
-	"golang.org/x/term"
 )
 
 func TestKeyboardSequences(t *testing.T) {
@@ -124,16 +123,16 @@ func TestTeardownTwiceWritesOnce(t *testing.T) {
 
 	var out bytes.Buffer
 	tty := newTerminal(r, &out)
-	tty.state = &term.State{} // as if Setup had worked
+	tty.restore = func() error { return errors.New("no mode") } // as if Setup had worked
 	tty.keyboard = true
 
-	tty.Teardown() // the restore fails on a pipe; what matters is it is over
+	tty.Teardown() // the restore fails; what matters is it is over
 	first := out.String()
 	if first == "" {
 		t.Fatalf("wanted the exit sequence written")
 	}
-	if tty.state != nil || tty.keyboard {
-		t.Errorf("wanted the terminal marked as torn down, got state=%v keyboard=%v", tty.state, tty.keyboard)
+	if tty.restore != nil || tty.keyboard {
+		t.Errorf("wanted the terminal marked as torn down, got set up=%v keyboard=%v", tty.restore != nil, tty.keyboard)
 	}
 
 	if err := tty.Teardown(); err != nil || out.String() != first {
@@ -261,10 +260,10 @@ func tempFile(t *testing.T) *os.File {
 
 func TestSizeAsksTheOutputWhenItIsAFile(t *testing.T) {
 	in, out := tempFile(t), tempFile(t)
-	if got := newTerminal(in, out).sizeFd; got != int(out.Fd()) {
+	if got := newTerminal(in, out).outFd; got != int(out.Fd()) {
 		t.Errorf("wanted fd %d, got %d", out.Fd(), got)
 	}
-	if got := newTerminal(in, &bytes.Buffer{}).sizeFd; got != int(in.Fd()) {
+	if got := newTerminal(in, &bytes.Buffer{}).outFd; got != int(in.Fd()) {
 		t.Errorf("wanted the input's fd, got %d", got)
 	}
 }

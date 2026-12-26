@@ -1,4 +1,4 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package engine
 
@@ -9,6 +9,11 @@ import "os"
 // stop cannot keep the goroutine from taking the next input; see readBlocking.
 func readInput(f *os.File) (<-chan []byte, func()) {
 	return readBlocking(f)
+}
+
+// enableEscapes has nothing to do: only a Windows console has to be asked.
+func enableEscapes(int) (restore func() error, err error) {
+	return func() error { return nil }, nil
 }
 
 // windowPixels is 0 by 0 where there is no such call.

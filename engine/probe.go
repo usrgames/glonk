@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -25,8 +26,9 @@ type Terminal struct {
 	// key is a timing guess and only one stays held (see the guide docs/input.md).
 	KeyReleases bool
 
-	// TrueColor says the environment says it shows 24-bit colors, so that ColorsAuto sends
-	// RGB colors exactly; otherwise they are sent as the nearest of the 256-color palette.
+	// TrueColor says the environment says it shows 24-bit colors, or that it is a Windows console,
+	// so that ColorsAuto sends RGB colors exactly; otherwise they are sent as the nearest of the
+	// 256-color palette.
 	TrueColor bool
 }
 
@@ -42,7 +44,8 @@ type Terminal struct {
 // dropped: a terminal cannot be given input back. Call it before Run, not while Run has the
 // terminal.
 //
-// The error says the terminal could not be put in raw mode, written to or put back.
+// The error says the terminal could not be put in raw mode, written to or put back, or that it is a
+// Windows console that does not take escape sequences.
 func Probe(cfg Config) (_ Terminal, err error) {
 	var in io.Reader = os.Stdin
 	if cfg.Input != nil {
@@ -62,11 +65,11 @@ func Probe(cfg Config) (_ Terminal, err error) {
 	if err != nil {
 		return Terminal{}, err
 	}
-	state, err := term.MakeRaw(int(inFile.Fd()))
+	restore, err := rawMode(int(inFile.Fd()), int(outFile.Fd()))
 	if err != nil {
 		return Terminal{}, err
 	}
-	defer func() { err = errors.Join(err, term.Restore(int(inFile.Fd()), state)) }()
+	defer func() { err = errors.Join(err, restore()) }()
 	chunks, stop := readInput(inFile)
 	defer stop() // before the restore: nothing may read the terminal once Probe is over
 
@@ -79,7 +82,7 @@ func Probe(cfg Config) (_ Terminal, err error) {
 		Width:       w,
 		Height:      h,
 		KeyReleases: answers.kitty,
-		TrueColor:   detectTrueColor(os.Getenv),
+		TrueColor:   detectTrueColor(runtime.GOOS, os.Getenv),
 	}, nil
 }
 

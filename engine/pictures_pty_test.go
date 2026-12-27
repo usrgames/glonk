@@ -232,7 +232,7 @@ func TestRunWithoutPicturesSendsWhatItAlwaysDid(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fb.textOnly = true
+			fb.finest = 1
 			same := &fineGame{}
 			var out strings.Builder
 			for range 5 {

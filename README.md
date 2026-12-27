@@ -98,7 +98,7 @@ go run glonk.dev/examples/viewer@latest
 
 ## Status
 
-- **Built to work in most terminals,** at its best in one with true color and the kitty keyboard protocol. Windows is untested. [Terminals, colors and limits](docs/terminals.md) has the details.
+- **Built to work in most terminals,** at its best in one with true color and the kitty keyboard protocol. On Windows it is tried in Windows Terminal. [Terminals, colors and limits](docs/terminals.md) has the details.
 - **What changed** in each release is in the [CHANGELOG](CHANGELOG.md).
 - **What is planned** is in [issues](https://github.com/usrgames/glonk/issues), grouped by [milestone](https://github.com/usrgames/glonk/milestones). Ideas, not promises.
 

@@ -210,10 +210,10 @@ A web page can show a picture under the characters, and so can some terminals. T
 	// ....................
 ```
 
-- **`SetDetail(n)`** asks for `n` pixels across a cell and `2n` down, up to 4, and returns how many it got. That is `n` in a [web page](web.md) and in [Ghostty](terminals.md#pictures-under-the-characters), and 1 in every other terminal.
+- **`SetDetail(n)`** asks for `n` pixels across a cell and `2n` down, up to 4, and returns how many it got. That is `n` in a [web page](web.md) and in [Ghostty](terminals.md#pictures-under-the-characters), at most 2 in Windows Terminal, and 1 in any other terminal.
 - **Ask at the top of every `Draw`.** It does nothing when nothing changes, and empties the canvas when something does.
 - **Draw by what you got.** Sizes are in pixels, so a circle of radius 5 is half as big at a detail of 2. Work from `Width`, `Height` and `Detail`. A mesh needs nothing: it comes out in the same place, and finer.
-- **A cell with a pixel becomes a blank one whose `Background` is the pixels.** A letter set with that `Background` stands on them. A filled panel, a label and a cell with another background hide them.
+- **A cell with a pixel becomes a blank one whose `Background` is the pixels.** A letter set with that `Background` stands on them, in Windows Terminal on their mean color. A filled panel, a label and a cell with another background hide them.
 - **`Reverse` and a color mixed from that `Background` are flat:** the mean of the cell's pixels.
 - **A copied cell leaves its pixels behind.** It shows the ones put down in the new place, or the mean of its own where none were. To shake or scroll a picture, draw it in the new place before `Compose`.
 - **`ComposeRect` works as it does over cells.** An empty pixel shows the picture that was put down before, or the color of the cell.

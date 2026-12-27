@@ -252,10 +252,10 @@ func coin() *bitmap.Bitmap {
 	// ....................
 </code></pre>
 <ul>
-<li><strong><code>SetDetail(n)</code></strong> asks for <code>n</code> pixels across a cell and <code>2n</code> down, up to 4, and returns how many it got. That is <code>n</code> in a <a href="/manual/web/">web page</a> and in <a href="/manual/terminals/#pictures-under-the-characters">Ghostty</a>, and 1 in every other terminal.</li>
+<li><strong><code>SetDetail(n)</code></strong> asks for <code>n</code> pixels across a cell and <code>2n</code> down, up to 4, and returns how many it got. That is <code>n</code> in a <a href="/manual/web/">web page</a> and in <a href="/manual/terminals/#pictures-under-the-characters">Ghostty</a>, at most 2 in Windows Terminal, and 1 in any other terminal.</li>
 <li><strong>Ask at the top of every <code>Draw</code>.</strong> It does nothing when nothing changes, and empties the canvas when something does.</li>
 <li><strong>Draw by what you got.</strong> Sizes are in pixels, so a circle of radius 5 is half as big at a detail of 2. Work from <code>Width</code>, <code>Height</code> and <code>Detail</code>. A mesh needs nothing: it comes out in the same place, and finer.</li>
-<li><strong>A cell with a pixel becomes a blank one whose <code>Background</code> is the pixels.</strong> A letter set with that <code>Background</code> stands on them. A filled panel, a label and a cell with another background hide them.</li>
+<li><strong>A cell with a pixel becomes a blank one whose <code>Background</code> is the pixels.</strong> A letter set with that <code>Background</code> stands on them, in Windows Terminal on their mean color. A filled panel, a label and a cell with another background hide them.</li>
 <li><strong><code>Reverse</code> and a color mixed from that <code>Background</code> are flat:</strong> the mean of the cell&#39;s pixels.</li>
 <li><strong>A copied cell leaves its pixels behind.</strong> It shows the ones put down in the new place, or the mean of its own where none were. To shake or scroll a picture, draw it in the new place before <code>Compose</code>.</li>
 <li><strong><code>ComposeRect</code> works as it does over cells.</strong> An empty pixel shows the picture that was put down before, or the color of the cell.</li>

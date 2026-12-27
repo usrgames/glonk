@@ -65,7 +65,7 @@
 <li><strong>Cells are taken as twice as tall as they are wide.</strong> That is what makes a cube look like a cube. Set <code>Camera.CellAspect</code> for a font that is not.</li>
 <li><strong>Line wrapping is turned off while a game runs,</strong> and all of it is undone when <code>Run</code> returns.</li>
 <li><strong>glonk is developed on macOS,</strong> and tested mainly in Ghostty.</li>
-<li><strong>Windows:</strong> tried in Windows Terminal 1.25 on Windows 11. Keys can be held there. There is no suspend, and pictures are off.</li>
+<li><strong>Windows:</strong> tried in Windows Terminal 1.25 on Windows 11. Keys can be held there. There is no suspend.</li>
 </ul>
 <h2 id="what-it-uses-where-a-terminal-has-it">What it uses where a terminal has it</h2>
 <ul>
@@ -75,7 +75,7 @@
 <li><strong>Focus reporting:</strong> everything drawn again when the window comes back to the front.</li>
 <li><strong>The decimal mouse mode, 1006:</strong> the mouse, when <code>Config.Mouse</code> asks for it.</li>
 <li><strong>The pointer in pixels, mode 1016:</strong> the pointer finer than a cell.</li>
-<li><strong>Pictures, by the kitty graphics protocol:</strong> a pixel canvas finer than half blocks. See <a href="#pictures-under-the-characters">below</a>.</li>
+<li><strong>Pictures, by the kitty graphics protocol or as Sixel:</strong> a pixel canvas finer than half blocks. See <a href="#pictures-under-the-characters">below</a>.</li>
 <li><strong>Synchronized updates:</strong> each frame shown all at once. A terminal without them ignores the request.</li>
 </ul>
 <p>Which terminals were tried:</p>
@@ -98,10 +98,11 @@
 <h2 id="pictures-under-the-characters">Pictures under the characters</h2>
 <p>A game that asks for <a href="/manual/pixels/#finer-pixels">finer pixels</a> gets them in a terminal that can lay a picture under the characters. The characters stay letters.</p>
 <ul>
-<li><strong>It is on in Ghostty only, so far.</strong> <code>Run</code> asks it at the start whether it shows pictures, and a yes turns it on.</li>
+<li><strong>It is on in Ghostty, and on Windows in Windows Terminal,</strong> tried in 1.25. <code>Run</code> asks the terminal at the start whether it shows pictures, and a yes turns it on.</li>
+<li><strong>In Windows Terminal it is Sixel,</strong> with at most 2 pixels across a cell and 255 colors in each 16 by 3 cells. A letter over the picture stands on one flat color, and edges are a little soft where the terminal stretches the picture.</li>
 <li><strong>It is off over SSH, in tmux or screen, and with 256 colors.</strong> There, and in every other terminal, <code>SetDetail</code> gives 1 and the canvas is half blocks.</li>
-<li><strong>Every pixel has a sharp edge.</strong> The picture is drawn at the size of the terminal&#39;s own cells. Where a cell does not divide evenly, some pixels are one screen pixel larger than others.</li>
-<li><strong>Two cases are a little soft,</strong> because the terminal has to stretch the picture: a window of more than 8 million screen pixels, and a terminal that does not say how large its cells are.</li>
+<li><strong>In Ghostty every pixel has a sharp edge.</strong> The picture is drawn at the size of the terminal&#39;s own cells. Where a cell does not divide evenly, some pixels are one screen pixel larger than others.</li>
+<li><strong>Two cases are a little soft there,</strong> because the terminal has to stretch the picture: a window of more than 8 million screen pixels, and a terminal that does not say how large its cells are.</li>
 <li><strong>A palette color in a picture is glonk&#39;s own RGB for it,</strong> not the one of the player&#39;s theme.</li>
 <li><strong>Nothing is left behind.</strong> The picture goes when the run ends, with Ctrl+Z, and when a frame has none. Other programs&#39; pictures in the window stay.</li>
 </ul>
@@ -114,7 +115,7 @@
 <li><strong>Resizing can flicker for one frame.</strong></li>
 </ul>
 <h2 id="what-glonk-sends">What glonk sends</h2>
-<p>Each frame sends only the cells that changed since the frame before, as one update. A picture goes in tiles of 16 by 8 cells, and only those that changed. A screen that does not change sends nothing. Over ssh, the bytes a frame takes decide whether a game is playable: <a href="/manual/first-game/#frame-numbers">Frame numbers</a> says how to see them.</p>
+<p>Each frame sends only the cells that changed since the frame before, as one update. A picture goes in tiles of 16 by 8 cells, or 16 by 3 as Sixel, and only those that changed. A screen that does not change sends nothing. Over ssh, the bytes a frame takes decide whether a game is playable: <a href="/manual/first-game/#frame-numbers">Frame numbers</a> says how to see them.</p>
 <h2 id="something-wrong">Something wrong</h2>
 <ul>
 <li><strong>A bug in how glonk leaves the terminal</strong> after a crash, a signal or a panic it says it handles is a security problem: see <a href="https://github.com/usrgames/glonk/blob/main/SECURITY.md">SECURITY.md</a>.</li>

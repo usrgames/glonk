@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -37,6 +38,7 @@ func setWindow(t *testing.T, f *os.File, cols, rows, w, h uint16) {
 
 // fineGame draws a moving picture in the finest detail it gets, with a word over it.
 type fineGame struct {
+	ask    int          // the detail it asks for, 2 where this is 0
 	detail atomic.Int32 // what SetDetail gave it
 	off    atomic.Bool  // draws at a detail of 1
 	frame  int
@@ -58,7 +60,7 @@ func (g *fineGame) Update(_ float64, in *Input) error {
 
 func (g *fineGame) Draw(fb *FrameBuffer) {
 	g.frame++
-	n := 2
+	n := cmp.Or(g.ask, 2)
 	if g.off.Load() {
 		n = 1
 	}
@@ -167,24 +169,37 @@ func TestRunShowsAPictureAndTakesItAway(t *testing.T) {
 }
 
 // Where there may be no picture, the terminal gets the bytes it always got, whatever the game asks for, and so
-// it does where the terminal says no.
+// it does where the terminal says no. With Sixel it gets what a presenter with it sends.
 func TestRunWithoutPicturesSendsWhatItAlwaysDid(t *testing.T) {
+	const elsewhere, windows, sixel = "linux", "windows", "windows, and Sixel"
 	for _, tt := range []struct {
 		name     string
 		set      [2]string
 		cfg      Config
 		question string
 		answer   string
+		on       string
 	}{
-		{"another terminal", [2]string{"TERM_PROGRAM", ""}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c"},
-		{"over SSH", [2]string{"SSH_TTY", "/dev/pts/1"}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c"},
-		{"in tmux", [2]string{"TMUX", "x"}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c"},
-		{"without true color", [2]string{"COLORTERM", ""}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c"},
-		{"told to use 256 colors", [2]string{}, Config{Colors: Colors256}, "\x1b[?u\x1b[c", "\x1b[?62c"},
-		{"with the mouse", [2]string{"TERM_PROGRAM", ""}, Config{Mouse: true}, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c", "\x1b[6;16;8t\x1b[?62c"},
-		{"with LegacyKeys", [2]string{"TERM_PROGRAM", ""}, Config{LegacyKeys: true}, "", ""},
-		{"it says no", [2]string{}, Config{}, "\x1b[?u\x1b[16t" + queryPicturesSeq + "\x1b[c", "\x1b_Gi=1735158529;ENOTSUPPORTED:\x1b\\\x1b[?62c"},
-		{"it does not say", [2]string{}, Config{}, "\x1b[?u\x1b[16t" + queryPicturesSeq + "\x1b[c", "\x1b[6;16;8t\x1b[?62c"},
+		{"another terminal", [2]string{"TERM_PROGRAM", ""}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c", elsewhere},
+		{"over SSH", [2]string{"SSH_TTY", "/dev/pts/1"}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c", elsewhere},
+		{"in tmux", [2]string{"TMUX", "x"}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c", elsewhere},
+		{"without true color", [2]string{"COLORTERM", ""}, Config{}, "\x1b[?u\x1b[c", "\x1b[?62c", elsewhere},
+		{"told to use 256 colors", [2]string{}, Config{Colors: Colors256}, "\x1b[?u\x1b[c", "\x1b[?62c", elsewhere},
+		{"with the mouse", [2]string{"TERM_PROGRAM", ""}, Config{Mouse: true}, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c", "\x1b[6;16;8t\x1b[?62c", elsewhere},
+		{"with LegacyKeys", [2]string{"TERM_PROGRAM", ""}, Config{LegacyKeys: true}, "", "", elsewhere},
+		{"it says no", [2]string{}, Config{}, "\x1b[?u\x1b[16t" + queryPicturesSeq + "\x1b[c", "\x1b_Gi=1735158529;ENOTSUPPORTED:\x1b\\\x1b[?62c", elsewhere},
+		{"it does not say", [2]string{}, Config{}, "\x1b[?u\x1b[16t" + queryPicturesSeq + "\x1b[c", "\x1b[6;16;8t\x1b[?62c", elsewhere},
+		{"Windows Terminal", [2]string{}, Config{}, "\x1b[?u\x1b[16t\x1b[c", yesSixels, sixel},
+		{"Windows Terminal, which says nothing of true color", [2]string{"COLORTERM", ""}, Config{}, "\x1b[?u\x1b[16t\x1b[c", yesSixels, sixel},
+		{"Windows Terminal, with the mouse", [2]string{}, Config{Mouse: true}, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c", yesSixels, sixel},
+		{"Windows Terminal, with LegacyKeys", [2]string{}, Config{LegacyKeys: true}, "\x1b[16t\x1b[c", yesSixels, sixel},
+		{"an older Windows Terminal", [2]string{}, Config{}, "\x1b[?u\x1b[16t\x1b[c", "\x1b[6;20;10t\x1b[?61;6;7;14c", windows},
+		{"another cell on Windows", [2]string{}, Config{}, "\x1b[?u\x1b[16t\x1b[c", "\x1b[6;16;8t\x1b[?61;4c", windows},
+		{"another terminal on Windows", [2]string{}, Config{}, "\x1b[?u\x1b[16t\x1b[c", "\x1b[6;20;10t\x1b[?62;4c", windows},
+		{"a picture of the other kind on Windows", [2]string{}, Config{}, "\x1b[?u\x1b[16t\x1b[c", yesPictures + "\x1b[?62;22c", windows},
+		{"Windows over SSH", [2]string{"SSH_TTY", "x"}, Config{}, "\x1b[?u\x1b[c", "\x1b[?61;4c", windows},
+		{"Windows told to use 256 colors", [2]string{}, Config{Colors: Colors256}, "\x1b[?u\x1b[c", "\x1b[?61;4c", windows},
+		{"Sixel elsewhere", [2]string{}, Config{}, "\x1b[?u\x1b[16t" + queryPicturesSeq + "\x1b[c", yesSixels, elsewhere},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			master, slave := openPty(t)
@@ -197,7 +212,7 @@ func TestRunWithoutPicturesSendsWhatItAlwaysDid(t *testing.T) {
 			}
 			setWindow(t, slave, 40, 12, 40*8, 12*16)
 			written := collect(master)
-			game := &fineGame{}
+			game := &fineGame{ask: 4}
 			frames := 0
 			game.end = func() error {
 				if frames++; frames > 5 {
@@ -208,7 +223,8 @@ func TestRunWithoutPicturesSendsWhatItAlwaysDid(t *testing.T) {
 			cfg := tt.cfg
 			cfg.FPS, cfg.Input, cfg.Output = 60, slave, slave
 			done := make(chan error, 1)
-			go func() { done <- Run(context.Background(), game, cfg) }()
+			goos, _, _ := strings.Cut(tt.on, ",")
+			go func() { done <- run(context.Background(), game, cfg, goos) }()
 
 			enter := (&terminal{mouse: cfg.Mouse}).enterSequence().String()
 			if tt.question != "" {
@@ -221,19 +237,24 @@ func TestRunWithoutPicturesSendsWhatItAlwaysDid(t *testing.T) {
 				t.Fatal(err)
 			}
 			waitFor(t, "the alternate screen to be left", func() bool { return strings.Contains(written(), "\x1b[?1049l") })
-			if got := game.detail.Load(); got != 1 {
-				t.Errorf("wanted a detail of 1, got %d", got)
-			}
 
 			// The frames of a presenter that knows of no pictures, and nothing else.
 			want := enter + tt.question
-			p := newPresenter(true, cfg.Colors != Colors256 && tt.set[0] != "COLORTERM")
+			exit := &terminal{mouse: cfg.Mouse}
+			p := newPresenter(true, cfg.Colors != Colors256 && (tt.set[0] != "COLORTERM" || goos == "windows"))
+			detail := 1
+			if tt.on == sixel {
+				detail, p.sixels, exit.sixels = 2, &sixels{}, &sixels{}
+			}
+			if got := game.detail.Load(); got != int32(detail) {
+				t.Errorf("wanted a detail of %d, got %d", detail, got)
+			}
 			fb, err := NewFrameBuffer(40, 12)
 			if err != nil {
 				t.Fatal(err)
 			}
-			fb.finest = 1
-			same := &fineGame{}
+			fb.finest = detail
+			same := &fineGame{ask: 4}
 			var out strings.Builder
 			for range 5 {
 				fb.Clear()
@@ -242,7 +263,7 @@ func TestRunWithoutPicturesSendsWhatItAlwaysDid(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			want += out.String() + (&terminal{mouse: cfg.Mouse}).exitSequence().String()
+			want += out.String() + exit.exitSequence().String()
 			if got := written(); got != want {
 				t.Errorf("wanted\n%.600q\ngot\n%.600q", want, got)
 			}
@@ -252,30 +273,39 @@ func TestRunWithoutPicturesSendsWhatItAlwaysDid(t *testing.T) {
 
 // An answer that comes after Run gave up on it, in pieces or not, is no key and changes nothing.
 func TestRunDropsALateAnswerAboutPictures(t *testing.T) {
-	master, slave := openPty(t)
-	asGhostty(t)
-	written := collect(master)
-	game := &fineGame{}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, game, Config{FPS: 60, Width: 20, Height: 5, Input: slave, Output: slave}) }()
-	waitFor(t, "a frame, without any answer", func() bool { return strings.Contains(written(), syncEndSeq) })
-	for _, piece := range []string{"a\x1b[6;16;8t\x1b_Gi=17351", "58529;OK\x1b", "\\\x1b[?62cb"} {
-		if _, err := master.WriteString(piece); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(30 * time.Millisecond)
-	}
-	keys := func() string { s, _ := game.keys.Load().(string); return s }
-	waitFor(t, "the last key", func() bool { return strings.HasSuffix(keys(), "b") })
-	if got := keys(); got != "97 a98 b" {
-		t.Errorf("wanted the keys a and b and no other, got %q", got)
-	}
-	cancel()
-	finished(t, done)
-	if got := game.detail.Load(); got != 1 {
-		t.Errorf("wanted a detail of 1 for the whole run, got %d", got)
+	for goos, pieces := range map[string][]string{
+		"linux":   {"a\x1b[6;16;8t\x1b_Gi=17351", "58529;OK\x1b", "\\\x1b[?62cb"},
+		"windows": {"a\x1b[6;20", ";10t\x1b[?61;4", ";6cb"},
+	} {
+		t.Run(goos, func(t *testing.T) {
+			master, slave := openPty(t)
+			asGhostty(t)
+			written := collect(master)
+			game := &fineGame{}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			done := make(chan error, 1)
+			go func() {
+				done <- run(ctx, game, Config{FPS: 60, Width: 20, Height: 5, Input: slave, Output: slave}, goos)
+			}()
+			waitFor(t, "a frame, without any answer", func() bool { return strings.Contains(written(), syncEndSeq) })
+			for _, piece := range pieces {
+				if _, err := master.WriteString(piece); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(30 * time.Millisecond)
+			}
+			keys := func() string { s, _ := game.keys.Load().(string); return s }
+			waitFor(t, "the last key", func() bool { return strings.HasSuffix(keys(), "b") })
+			if got := keys(); got != "97 a98 b" {
+				t.Errorf("wanted the keys a and b and no other, got %q", got)
+			}
+			cancel()
+			finished(t, done)
+			if got := game.detail.Load(); got != 1 {
+				t.Errorf("wanted a detail of 1 for the whole run, got %d", got)
+			}
+		})
 	}
 }
 

@@ -160,7 +160,7 @@ func TestRawModeOfAConsoleAndBack(t *testing.T) {
 	}
 	// A console that prints a question in place of reading it answers nothing.
 	input, stop := readInput(in)
-	if answers, _, err := probe(input, out, 3*time.Second, true, false, false); err != nil || !answers.all {
+	if answers, _, err := probe(input, out, 3*time.Second, true, false, noPictures); err != nil || !answers.all {
 		t.Errorf("wanted the console to answer the probe, got %+v and %v", answers, err)
 	}
 	stop()

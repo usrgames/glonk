@@ -52,7 +52,7 @@ func parseProbeReply(b []byte) (kitty, done bool) {
 
 // probeKitty is probe asking the kitty question alone.
 func probeKitty(in <-chan []byte, w io.Writer, timeout time.Duration) (bool, []byte, error) {
-	a, typed, err := probe(in, w, timeout, true, false, false)
+	a, typed, err := probe(in, w, timeout, true, false, noPictures)
 	return a.kitty, typed, err
 }
 
@@ -216,7 +216,7 @@ func TestStripProbeReplies(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := string(stripProbeReplies([]byte(tt.in), false)); got != tt.want {
+			if got := string(stripProbeReplies([]byte(tt.in), noPictures)); got != tt.want {
 				t.Errorf("wanted %q, got %q", tt.want, got)
 			}
 		})
@@ -305,7 +305,7 @@ func TestReadProbeAnswersAboutTheMouse(t *testing.T) {
 			}
 		})
 	}
-	if got := string(stripProbeReplies([]byte("a\x1b[?1016;2$yb\x1b[6;34;16tc\x1b[?62cd"), false)); got != "abcd" {
+	if got := string(stripProbeReplies([]byte("a\x1b[?1016;2$yb\x1b[6;34;16tc\x1b[?62cd"), noPictures)); got != "abcd" {
 		t.Errorf("wanted the mouse answers taken out of what was typed, got %q", got)
 	}
 }
@@ -313,19 +313,22 @@ func TestReadProbeAnswersAboutTheMouse(t *testing.T) {
 // The probe asks only what it is asked to, and reads the mouse answers split across reads.
 func TestProbeAsksWhatItIsAsked(t *testing.T) {
 	for _, tt := range []struct {
-		name                      string
-		askKitty, mouse, pictures bool
-		want                      string
+		name            string
+		askKitty, mouse bool
+		ask             pictureKind
+		want            string
 	}{
-		{"the keyboard", true, false, false, "\x1b[?u\x1b[c"},
-		{"the mouse", false, true, false, "\x1b[?1016$p\x1b[16t\x1b[c"},
-		{"both", true, true, false, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c"},
-		{"pictures", false, false, true, "\x1b[16t\x1b_Ga=q,t=d,f=24,s=1,v=1,i=1735158529;AAAA\x1b\\\x1b[c"},
-		{"everything", true, true, true, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b_Ga=q,t=d,f=24,s=1,v=1,i=1735158529;AAAA\x1b\\\x1b[c"},
+		{"the keyboard", true, false, noPictures, "\x1b[?u\x1b[c"},
+		{"the mouse", false, true, noPictures, "\x1b[?1016$p\x1b[16t\x1b[c"},
+		{"both", true, true, noPictures, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c"},
+		{"pictures", false, false, kittyPictures, "\x1b[16t\x1b_Ga=q,t=d,f=24,s=1,v=1,i=1735158529;AAAA\x1b\\\x1b[c"},
+		{"everything", true, true, kittyPictures, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b_Ga=q,t=d,f=24,s=1,v=1,i=1735158529;AAAA\x1b\\\x1b[c"},
+		{"Sixel", false, false, sixelPictures, "\x1b[16t\x1b[c"},
+		{"everything and Sixel", true, true, sixelPictures, "\x1b[?u\x1b[?1016$p\x1b[16t\x1b[c"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
-			if _, _, err := probe(feed("\x1b[?6c"), &out, time.Second, tt.askKitty, tt.mouse, tt.pictures); err != nil {
+			if _, _, err := probe(feed("\x1b[?6c"), &out, time.Second, tt.askKitty, tt.mouse, tt.ask); err != nil {
 				t.Fatal(err)
 			}
 			if out.String() != tt.want {
@@ -333,7 +336,7 @@ func TestProbeAsksWhatItIsAsked(t *testing.T) {
 			}
 		})
 	}
-	a, typed, err := probe(feed("x\x1b[?101", "6;2$y\x1b[6;3", "4;16t\x1b[?62c"), &bytes.Buffer{}, time.Second, false, true, false)
+	a, typed, err := probe(feed("x\x1b[?101", "6;2$y\x1b[6;3", "4;16t\x1b[?62c"), &bytes.Buffer{}, time.Second, false, true, noPictures)
 	if err != nil || !a.pixels || a.cellW != 16 || a.cellH != 34 || string(typed) != "x" {
 		t.Errorf("wanted the split answers read and x kept, got %+v, %q, %v", a, typed, err)
 	}
@@ -352,7 +355,7 @@ func TestProbeKeepsTheAnswerAboutPicturesOutOfTheKeys(t *testing.T) {
 		"no more answers": {feed("x" + yesPictures + "y"), false},
 		"no more input":   {closed, false},
 	} {
-		a, typed, err := probe(tt.in, &bytes.Buffer{}, 50*time.Millisecond, true, false, true)
+		a, typed, err := probe(tt.in, &bytes.Buffer{}, 50*time.Millisecond, true, false, kittyPictures)
 		if err != nil || !a.pictures || a.all != tt.all || string(typed) != "xy" {
 			t.Errorf("%s: wanted a yes, all %v and xy typed, got %+v, %q, %v", name, tt.all, a, typed, err)
 		}
@@ -361,7 +364,7 @@ func TestProbeKeepsTheAnswerAboutPicturesOutOfTheKeys(t *testing.T) {
 
 // Where pictures were not asked about, what looks like an answer was typed or pasted.
 func TestStripProbeRepliesKeepsAnAnswerToNoQuestion(t *testing.T) {
-	if got := string(stripProbeReplies([]byte("a"+yesPictures+"b\x1b[?62c"), false)); got != "a"+yesPictures+"b" {
+	if got := string(stripProbeReplies([]byte("a"+yesPictures+"b\x1b[?62c"), noPictures)); got != "a"+yesPictures+"b" {
 		t.Errorf("wanted all but the device attributes left as typed, got %q", got)
 	}
 }
@@ -393,9 +396,43 @@ func TestReadProbeAnswersAboutPictures(t *testing.T) {
 		if a.pictures != tt.pictures || a.all != tt.done {
 			t.Errorf("%s: wanted pictures %v and done %v, got %v and %v", tt.name, tt.pictures, tt.done, a.pictures, a.all)
 		}
-		if got := string(stripProbeReplies([]byte(tt.in), true)); got != tt.typed {
+		if got := string(stripProbeReplies([]byte(tt.in), kittyPictures)); got != tt.typed {
 			t.Errorf("%s: wanted %q left as typed, got %q", tt.name, tt.typed, got)
 		}
+	}
+}
+
+// yesSixels is what Windows Terminal answers.
+const yesSixels = "\x1b[6;20;10t\x1b[?61;4;6;7;14;21;22;23;24;28;32;42;52c"
+
+// The device attributes have to be Windows Terminal's, with Sixel among them, and a cell has to be the size that
+// a tile is made for.
+func TestShowsSixels(t *testing.T) {
+	for in, want := range map[string]bool{
+		yesSixels:                          true,
+		"\x1b[6;20;10t\x1b[?61;6;4c":       true,
+		"\x1b[?61;4c":                      false, // it did not say how large a cell is
+		"\x1b[6;20;9t\x1b[?61;4c":          false,
+		"\x1b[6;21;10t\x1b[?61;4c":         false,
+		"\x1b[4;20;10t\x1b[?61;4c":         false, // the size of the window
+		"\x1b[6;20;10t\x1b[?61;6;7;14;22c": false, // an older one, without Sixel
+		"\x1b[6;20;10t\x1b[?61;44;14c":     false,
+		"\x1b[6;20;10t\x1b[?61c":           false,
+		"\x1b[6;20;10t\x1b[?62;4c":         false, // another terminal
+		"\x1b[6;20;10t\x1b[?4;61c":         false,
+		"\x1b[6;20;10t\x1b[61;4c":          false, // not an answer to the question
+		"\x1b[6;20;10t\x1b[>61;4;0c":       false,
+		"\x1b[6;20;10t\x1b[?c":             false,
+		"\x1b[6;20;10t":                    false, // it did not come, or not yet
+		"":                                 false,
+	} {
+		if got := readProbeAnswers([]byte(in)).showsSixels(); got != want {
+			t.Errorf("%q: wanted %v, got %v", in, want, got)
+		}
+	}
+	a, typed, err := probe(feed("x\x1b[6;2", "0;10t\x1b[?61", ";4;6cy"), &bytes.Buffer{}, time.Second, true, false, sixelPictures)
+	if err != nil || !a.showsSixels() || !a.all || string(typed) != "xy" {
+		t.Errorf("wanted a yes from the split answers and xy typed, got %+v, %q, %v", a, typed, err)
 	}
 }
 
@@ -405,30 +442,38 @@ func TestMayShowPictures(t *testing.T) {
 		name string
 		base map[string]string
 		set  [2]string
-		want bool
+		want pictureKind
 	}{
-		{"Ghostty", ghostty, [2]string{}, true},
-		{"by its TERM alone", nil, [2]string{"TERM", "xterm-ghostty"}, true},
-		{"by its program alone", nil, [2]string{"TERM_PROGRAM", "Ghostty"}, true},
-		{"nothing", nil, [2]string{}, false},
-		{"another", nil, [2]string{"TERM_PROGRAM", "Apple_Terminal"}, false},
-		{"another that takes the protocol", nil, [2]string{"TERM", "xterm-kitty"}, false},
-		{"over SSH", ghostty, [2]string{"SSH_CONNECTION", "1.2.3.4 5 6.7.8.9 22"}, false},
-		{"over SSH, by its client", ghostty, [2]string{"SSH_CLIENT", "1.2.3.4 5 22"}, false},
-		{"over SSH, by its terminal", ghostty, [2]string{"SSH_TTY", "/dev/pts/1"}, false},
-		{"in tmux", ghostty, [2]string{"TMUX", "/tmp/tmux-501/default,1,0"}, false},
-		{"in tmux, by its TERM", ghostty, [2]string{"TERM", "tmux-256color"}, false},
-		{"in tmux, by its program", ghostty, [2]string{"TERM_PROGRAM", "tmux"}, false},
-		{"in screen", ghostty, [2]string{"STY", "123.pts-0.host"}, false},
-		{"in screen, by its TERM", ghostty, [2]string{"TERM", "screen.xterm-256color"}, false},
+		{"Ghostty", ghostty, [2]string{}, kittyPictures},
+		{"by its TERM alone", nil, [2]string{"TERM", "xterm-ghostty"}, kittyPictures},
+		{"by its program alone", nil, [2]string{"TERM_PROGRAM", "Ghostty"}, kittyPictures},
+		{"nothing", nil, [2]string{}, noPictures},
+		{"another", nil, [2]string{"TERM_PROGRAM", "Apple_Terminal"}, noPictures},
+		{"another that takes the protocol", nil, [2]string{"TERM", "xterm-kitty"}, noPictures},
+		{"over SSH", ghostty, [2]string{"SSH_CONNECTION", "1.2.3.4 5 6.7.8.9 22"}, noPictures},
+		{"over SSH, by its client", ghostty, [2]string{"SSH_CLIENT", "1.2.3.4 5 22"}, noPictures},
+		{"over SSH, by its terminal", ghostty, [2]string{"SSH_TTY", "/dev/pts/1"}, noPictures},
+		{"in tmux", ghostty, [2]string{"TMUX", "/tmp/tmux-501/default,1,0"}, noPictures},
+		{"in tmux, by its TERM", ghostty, [2]string{"TERM", "tmux-256color"}, noPictures},
+		{"in tmux, by its program", ghostty, [2]string{"TERM_PROGRAM", "tmux"}, noPictures},
+		{"in screen", ghostty, [2]string{"STY", "123.pts-0.host"}, noPictures},
+		{"in screen, by its TERM", ghostty, [2]string{"TERM", "screen.xterm-256color"}, noPictures},
 	} {
 		env := maps.Clone(tt.base)
 		if env == nil {
 			env = map[string]string{}
 		}
 		env[tt.set[0]] = tt.set[1]
-		if got := mayShowPictures(func(name string) string { return env[name] }); got != tt.want {
+		if got := mayShowPictures("linux", func(name string) string { return env[name] }); got != tt.want {
 			t.Errorf("%s: wanted %v, got %v", tt.name, tt.want, got)
+		}
+		// On Windows it is Sixel whatever the terminal is called, but for the same refusals.
+		want := sixelPictures
+		if tt.base != nil && tt.want == noPictures {
+			want = noPictures
+		}
+		if got := mayShowPictures("windows", func(name string) string { return env[name] }); got != want {
+			t.Errorf("%s, on Windows: wanted %v, got %v", tt.name, want, got)
 		}
 	}
 }

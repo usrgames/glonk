@@ -79,9 +79,9 @@ func (fb *FrameBuffer) Canvas() *Canvas {
 // SetDetail asks for n pixels across a cell and 2n down, and returns how many it got. n is held to 1 to 4,
 // and 1 is what a Canvas starts with, the half blocks of any terminal. Above 1 the pixels are finer than
 // characters can show, so Compose puts them down as a picture under the characters, which only some
-// outputs can show. It gets n in a terminal that shows pictures (see Run), in a web page (see
-// glonk.dev/web), in a headless Run with Config.Picture and in a frame made with NewFrameBuffer, for Image
-// to draw, and 1 in any other Run. The answer is the same for the whole of a Run.
+// outputs can show. It gets n in a web page (see glonk.dev/web), in Ghostty, in a headless Run with
+// Config.Picture and in a frame made with NewFrameBuffer, for Image to draw. It gets at most 2 in Windows
+// Terminal, and 1 in any other Run (see Run). The answer is the same for the whole of a Run.
 //
 // A change of detail gives the canvas a new Width and Height and empties it. Asked for what it has it does
 // nothing, so a game may ask at the top of every Draw. It is kept when the window changes size.
@@ -309,12 +309,13 @@ func (c *Canvas) FillTriangleOver(x0, y0, z0, x1, y1, z1, x2, y2, z2 float64, ov
 // ComposeRect.
 //
 // Above a detail of 1 (see SetDetail) a cell with a pixel becomes a blank one that shows its pixels, as a
-// Background of its own kind. What keeps the Background keeps the picture: a letter set over it by hand
-// with the cell's Background, or by an overlay of the sprite package, stands on it. What replaces the cell
-// hides the picture there. Reverse, or a color made from the Background by Mix, Shade or fog, has the mean
-// of the cell's pixels, one flat color. A cell copied to another place, as when a game shakes or scrolls its
-// frame, leaves its pixels behind: it shows the ones put down in the new place, or the mean of its own where
-// none were. The canvas can be cleared and drawn on again: what was put down stays until the frame is cleared.
+// Background of its own kind. What keeps the Background keeps the picture: a letter set over it by hand with the
+// cell's Background, or by an overlay of the sprite package, stands on it, in Windows Terminal on the mean of the
+// cell's pixels. What replaces the cell hides the picture there. Reverse, or a color made from the Background by
+// Mix, Shade or fog, has the mean of the cell's pixels, one flat color. A cell copied to another place, as when a
+// game shakes or scrolls its frame, leaves its pixels behind: it shows the ones put down in the new place, or the
+// mean of its own where none were. The canvas can be cleared and drawn on again: what was put down stays until the
+// frame is cleared.
 func (c *Canvas) Compose() {
 	fb := c.fb
 	if c.detail > 1 {

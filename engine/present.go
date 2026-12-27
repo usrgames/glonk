@@ -30,6 +30,7 @@ type presenter struct {
 	prevW, prevH int
 	valid        bool // prev is what the terminal shows
 	cutOff       bool // the last write failed, perhaps in the middle of a sequence
+	holes        bool // the screen has a picture that writing a cell makes a hole in, as sixels' is
 
 	sb sequenceBuilder // kept between frames, so it stops allocating once it has grown
 
@@ -42,10 +43,11 @@ type presenter struct {
 	rgba    []byte
 	cells   []Cell
 
-	// tiles is the picture under the characters of a terminal that shows pictures, and nil elsewhere. over is
-	// the frame with cells.
-	tiles *tiles
-	over  FrameBuffer
+	// tiles or sixels is the picture under the characters of a terminal that shows pictures, and both are nil
+	// elsewhere. over is the frame with cells.
+	tiles  *tiles
+	sixels *sixels
+	over   FrameBuffer
 }
 
 func newPresenter(changesOnly, trueColor bool) *presenter {
@@ -91,7 +93,7 @@ func (p *presenter) present(w io.Writer, fb *FrameBuffer, maxW, maxH int) error 
 	// A different region leaves cells of the old one on screen that nothing would
 	// overwrite, so it is a reason to start over as well.
 	full := !p.valid || width != p.prevW || height != p.prevH
-	if p.cutOff && p.tiles != nil {
+	if p.cutOff && (p.tiles != nil || p.sixels != nil) {
 		p.sb.Print(endStringSeq) // of an image, which would take in what follows
 		p.sb.ResetStyle()
 	}
@@ -111,7 +113,16 @@ func (p *presenter) present(w io.Writer, fb *FrameBuffer, maxW, maxH int) error 
 		p.over = FrameBuffer{width: fb.width, height: fb.height, frame: p.cells}
 		fb = &p.over
 	}
+	if p.sixels != nil {
+		if p.cells, p.holes = p.sixels.lay(p.cells, fb, width, height, p.prev, full); p.holes {
+			p.over = FrameBuffer{width: fb.width, height: fb.height, frame: p.cells}
+			fb = &p.over
+		}
+	}
 	pen := p.appendChanges(fb, width, height, full)
+	if p.holes {
+		p.sixels.appendTiles(&p.sb, width, height)
+	}
 	if p.sb.Len() == begun {
 		return nil // nothing changed: nothing to send
 	}
@@ -181,7 +192,7 @@ func (p *presenter) appendChanges(fb *FrameBuffer, width, height int, full bool)
 					for end < width && !changed(end) {
 						end++
 					}
-					if end == width || !gapCheaperToWrite(row[x:end], pen, end-x) {
+					if end == width || p.holes || !gapCheaperToWrite(row[x:end], pen, end-x) {
 						break
 					}
 				}

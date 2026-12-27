@@ -20,10 +20,11 @@ type terminal struct {
 	outFd    int          // the output's, or the input's where the output is no file; Size asks it
 	restore  func() error // puts back what Setup changed; nil when it is not set up
 	out      io.Writer
-	keyboard bool   // whether we pushed protocol flags that Teardown must pop
-	mouse    bool   // whether Config.Mouse asked for the pointer, which Setup turns on and Teardown off
-	pixels   bool   // whether pointer reports in pixels are on, which Teardown turns off
-	tiles    *tiles // the picture of a terminal that shows pictures, which Teardown takes away; nil elsewhere
+	keyboard bool    // whether we pushed protocol flags that Teardown must pop
+	mouse    bool    // whether Config.Mouse asked for the pointer, which Setup turns on and Teardown off
+	pixels   bool    // whether pointer reports in pixels are on, which Teardown turns off
+	tiles    *tiles  // the picture of a terminal that shows pictures, which Teardown takes away; nil elsewhere
+	sixels   *sixels // the same for Sixel, whose images go with the alternate screen
 
 	// A headless terminal is no terminal at all: a fixed size, and nothing written
 	// to out but the frames.
@@ -152,8 +153,10 @@ func (t *terminal) AskCellSize() error {
 // Autowrap goes back on before the screen is left, where it was turned off.
 func (t *terminal) exitSequence() *sequenceBuilder {
 	sb := newSequenceBuilder()
-	if t.tiles.any() {
+	if t.tiles.any() || t.sixels != nil {
 		sb.Print(endStringSeq) // a write that failed may have cut an image off
+	}
+	if t.tiles.any() {
 		t.tiles.appendDelete(sb)
 	}
 	if t.keyboard {

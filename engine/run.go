@@ -237,10 +237,11 @@ func handle(action inputAction, suspend func() error) (done bool, err error) {
 // the terminal reports that its window came back to the front.
 //
 // A canvas with a detail above 1 (Canvas.SetDetail) goes to a terminal that shows pictures as a picture under
-// the characters, in the same update and only where it changed. Run asks for that at the start, with the kitty
-// graphics protocol, in Ghostty with true color, and not over SSH nor in tmux or screen; no other terminal is
-// asked, and what it gets stays the same. The images are Run's own, and it deletes them whenever it hands the
-// terminal back.
+// the characters, in the same update and only where it changed. Run asks for that at the start, with true color,
+// and not over SSH nor in tmux or screen: in Ghostty, for the kitty graphics protocol, and on Windows, for the
+// Sixel of Windows Terminal. That has a detail of at most 2, and a letter there stands on one flat color. No other
+// terminal is asked, and what it gets stays the same. The images are Run's own, and it deletes them whenever it
+// hands the terminal back.
 //
 // Because only changes are sent, text that something else writes to the terminal
 // while Run is running (a Println, a log line) is not wiped by the next frame: it
@@ -289,7 +290,12 @@ func handle(action inputAction, suspend func() error) (done bool, err error) {
 // os.Exit or log.Fatal called by the game, a panic in a goroutine of your own,
 // SIGKILL, or SIGQUIT (which keeps Go's stack dump). Typing reset repairs the
 // terminal.
-func Run(ctx context.Context, game Game, cfg Config) (err error) {
+func Run(ctx context.Context, game Game, cfg Config) error {
+	return run(ctx, game, cfg, runtime.GOOS)
+}
+
+// run is Run on the system goos.
+func run(ctx context.Context, game Game, cfg Config, goos string) (err error) {
 	if err := checkConfig(cfg); err != nil {
 		return err
 	}
@@ -316,7 +322,7 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	if !tty.headless || cfg.Picture == nil {
 		nfb.finest = 1 // a terminal may still say it shows pictures
 	}
-	trueColor := cfg.Colors.useTrueColor(tty.headless, runtime.GOOS, os.Getenv)
+	trueColor := cfg.Colors.useTrueColor(tty.headless, goos, os.Getenv)
 
 	// From here a quit signal must reach the deferred Teardown, not kill the process
 	// with the terminal still taken over.
@@ -338,10 +344,13 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	exact := tty.headless && !cfg.LegacyKeys
 	var typed []byte // keys pressed while the probe waited
 	var answers probeAnswers
-	askPictures := !tty.headless && trueColor && mayShowPictures(os.Getenv)
+	ask := noPictures
+	if !tty.headless && trueColor {
+		ask = mayShowPictures(goos, os.Getenv)
+	}
 	askedFor := tty.windowSize() // the window that the size of a cell was asked for
-	if askKitty, askMouse := !cfg.LegacyKeys, cfg.Mouse; !tty.headless && (askKitty || askMouse || askPictures) {
-		answers, typed, err = probe(input, tty.out, probeTimeout, askKitty, askMouse, askPictures)
+	if askKitty, askMouse := !cfg.LegacyKeys, cfg.Mouse; !tty.headless && (askKitty || askMouse || ask != noPictures) {
+		answers, typed, err = probe(input, tty.out, probeTimeout, askKitty, askMouse, ask)
 		if err != nil {
 			return err
 		}
@@ -355,8 +364,11 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	// Pixel reports need the size of a cell to say which cell the pointer is in, so only a terminal that has
 	// them and said that size is asked for them.
 	pixels := answers.pixels && answers.cellW > 0 && answers.cellH > 0
-	if askPictures && answers.pictures {
+	switch {
+	case ask == kittyPictures && answers.pictures:
 		tty.tiles, nfb.finest = &tiles{}, maxDetail
+	case ask == sixelPictures && answers.showsSixels():
+		tty.sixels, nfb.finest = &sixels{}, sixelDetail
 	}
 
 	period := time.Second / time.Duration(cfg.FPS)
@@ -368,16 +380,16 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	in := newInput(exact)
 	keys := newInputFeed(in)
 	keys.canSuspend = tty.canSuspend()
-	keys.parser.pictures = askPictures && !answers.all // the answer is still to come, when the probe gave up on it
+	keys.parser.pictures = ask == kittyPictures && !answers.all // the answer is still to come, when the probe gave up on it
 	defer keys.stop()
-	if answers.kitty && runtime.GOOS == "windows" {
+	if answers.kitty && goos == "windows" {
 		defer keys.awaitRelease(input, releaseTimeout) // while the terminal still reports releases, so before Teardown
 	}
 
 	// Only the cells that changed are sent to a terminal; to anything else every
 	// frame goes whole.
 	pres := newPresenter(!tty.headless, trueColor)
-	pres.tiles = tty.tiles
+	pres.tiles, pres.sixels = tty.tiles, tty.sixels
 	if tty.headless {
 		pres.picture = cfg.Picture
 	}

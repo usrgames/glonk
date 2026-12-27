@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,7 +74,7 @@ func Probe(cfg Config) (_ Terminal, err error) {
 	chunks, stop := readInput(inFile)
 	defer stop() // before the restore: nothing may read the terminal once Probe is over
 
-	answers, _, err := probe(chunks, out, probeTimeout, true, false, false)
+	answers, _, err := probe(chunks, out, probeTimeout, true, false, noPictures)
 	if err != nil {
 		return Terminal{}, err
 	}
@@ -91,9 +92,25 @@ type probeAnswers struct {
 	kitty        bool // it speaks the kitty keyboard protocol
 	pixels       bool // it has pointer reports in pixels, mode 1016
 	pictures     bool // it shows pictures, with the kitty graphics protocol
+	sixel        bool // its device attributes are Windows Terminal's, and Sixel is among them
 	cellW, cellH int  // the size of a cell in pixels, or 0 where it did not say
 	all          bool // its device attributes came, which it sends last, so no other answer is on its way
 }
+
+// showsSixels reports whether sixels has the terminal it is made for: one that takes a cell to be another size
+// would show the picture beside its place.
+func (a probeAnswers) showsSixels() bool {
+	return a.sixel && a.cellW == sixelCellW && a.cellH == sixelCellH
+}
+
+// pictureKind is a way to show a picture in a terminal.
+type pictureKind uint8
+
+const (
+	noPictures    pictureKind = iota
+	kittyPictures             // the kitty graphics protocol, see tiles
+	sixelPictures             // Sixel, see sixels
+)
 
 // queryPicturesSeq asks whether the terminal shows pictures: it offers one of a single pixel, which the
 // terminal checks and does not keep, and answers ESC _ G i=number;OK ESC \.
@@ -102,22 +119,28 @@ const (
 	queryImage       = "1735158529" // firstImage
 )
 
-// mayShowPictures reports whether the environment names a terminal that Run asks for pictures. The others are
-// not asked, and get the bytes they always got. It is no over SSH and in a multiplexer, whatever terminal is
-// outside: a picture is much to send, and what is between may drop it or leave it behind.
-func mayShowPictures(getenv func(string) string) bool {
+// mayShowPictures returns the kind of picture that Run asks a terminal for, by the system and the environment.
+// The others are not asked, and get the bytes they always got. It is none over SSH and in a multiplexer, whatever
+// terminal is outside: a picture is much to send, and what is between may drop it or leave it behind.
+func mayShowPictures(goos string, getenv func(string) string) pictureKind {
 	for _, name := range []string{"SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "TMUX", "STY"} {
 		if getenv(name) != "" {
-			return false
+			return noPictures
 		}
 	}
 	term, program := strings.ToLower(getenv("TERM")), strings.ToLower(getenv("TERM_PROGRAM"))
 	for _, name := range []string{term, program} {
 		if strings.HasPrefix(name, "tmux") || strings.HasPrefix(name, "screen") {
-			return false
+			return noPictures
 		}
 	}
-	return program == "ghostty" || term == "xterm-ghostty"
+	switch {
+	case goos == "windows":
+		return sixelPictures
+	case program == "ghostty" || term == "xterm-ghostty":
+		return kittyPictures
+	}
+	return noPictures
 }
 
 // answerLen returns how many bytes of b are an answer about a picture, ESC _ G and text up to ESC \, which b
@@ -200,6 +223,10 @@ func readProbeAnswers(b []byte) (a probeAnswers) {
 			}
 		case final == 'c':
 			a.all = true
+			if private {
+				fields := csiParams(params[1:]) // the terminal's level, then a number for each thing it has
+				a.sixel = fields[0][0] == 61 && slices.ContainsFunc(fields, func(f []int) bool { return f[0] == 4 })
+			}
 		}
 		i = j
 	}
@@ -209,11 +236,11 @@ func readProbeAnswers(b []byte) (a probeAnswers) {
 // stripProbeReplies returns b without the probe's replies, so what is left is what
 // was typed. It follows the same rules as readProbeAnswers, and a reply cut off at
 // the end of b is kept, since it cannot be told apart from the start of a key. An answer about a picture is one
-// only where that was asked, with askPictures.
-func stripProbeReplies(b []byte, askPictures bool) []byte {
+// only where that was asked, with ask.
+func stripProbeReplies(b []byte, ask pictureKind) []byte {
 	var typed []byte
 	for i := 0; i < len(b); {
-		if n := answerLen(b[i:]); askPictures && n > 0 && bytes.HasSuffix(b[i:i+n], []byte(endStringSeq)) {
+		if n := answerLen(b[i:]); ask == kittyPictures && n > 0 && bytes.HasSuffix(b[i:i+n], []byte(endStringSeq)) {
 			i += n
 			continue
 		}
@@ -233,15 +260,15 @@ func stripProbeReplies(b []byte, askPictures bool) []byte {
 	return typed
 }
 
-// probe asks the terminal what it has: with askKitty whether it speaks the kitty keyboard protocol, with
-// askMouse whether it has pointer reports in pixels, with askPictures whether it shows pictures, and with either
-// of the last two how large a cell is in pixels. It writes those questions and then a device-attributes query to
-// w, and reads the answers from in. The wait ends when the attributes reply arrives, so a terminal that has none
-// of it answers almost at once; one that answers nothing costs the full timeout.
+// probe asks the terminal what it has: with askKitty whether it speaks the kitty keyboard protocol, with askMouse
+// whether it has pointer reports in pixels, with ask whether it shows that kind of picture, and with either of the
+// last two how large a cell is in pixels. It writes those questions and then a device-attributes query, which says
+// whether it has Sixel, to w, and reads the answers from in. The wait ends when the attributes reply arrives, so a
+// terminal that has none of it answers almost at once; one that answers nothing costs the full timeout.
 //
 // Keys typed during the wait are read along with the replies. They are returned in
 // typed, so that they are not lost.
-func probe(in <-chan []byte, w io.Writer, timeout time.Duration, askKitty, askMouse, askPictures bool) (a probeAnswers, typed []byte, err error) {
+func probe(in <-chan []byte, w io.Writer, timeout time.Duration, askKitty, askMouse bool, ask pictureKind) (a probeAnswers, typed []byte, err error) {
 	sb := newSequenceBuilder()
 	if askKitty {
 		sb.QueryKeyboardProtocol()
@@ -249,10 +276,10 @@ func probe(in <-chan []byte, w io.Writer, timeout time.Duration, askKitty, askMo
 	if askMouse {
 		sb.Print(queryMousePixelsSeq)
 	}
-	if askMouse || askPictures {
+	if askMouse || ask != noPictures {
 		sb.Print(queryCellSizeSeq)
 	}
-	if askPictures {
+	if ask == kittyPictures {
 		sb.Print(queryPicturesSeq)
 	}
 	sb.QueryDeviceAttributes()
@@ -269,14 +296,14 @@ func probe(in <-chan []byte, w io.Writer, timeout time.Duration, askKitty, askMo
 		select {
 		case b, ok := <-in:
 			if !ok {
-				return readProbeAnswers(got), stripProbeReplies(got, askPictures), nil
+				return readProbeAnswers(got), stripProbeReplies(got, ask), nil
 			}
 			got = append(got, b...)
 			if a := readProbeAnswers(got); a.all {
-				return a, stripProbeReplies(got, askPictures), nil
+				return a, stripProbeReplies(got, ask), nil
 			}
 		case <-timer.C:
-			return readProbeAnswers(got), stripProbeReplies(got, askPictures), nil
+			return readProbeAnswers(got), stripProbeReplies(got, ask), nil
 		}
 	}
 }

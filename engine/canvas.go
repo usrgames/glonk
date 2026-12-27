@@ -94,10 +94,7 @@ func (fb *FrameBuffer) Canvas() *Canvas {
 // picture, though, at the last detail above 1 that was put down: what is there already at another one is
 // made again at that, by the nearest pixel.
 func (c *Canvas) SetDetail(n int) int {
-	n = min(max(n, 1), maxDetail)
-	if c.fb.textOnly {
-		n = 1
-	}
+	n = max(min(n, c.fb.finest), 1)
 	if n != c.detail {
 		c.detail, c.width, c.height = n, c.fb.width*n, 2*c.fb.height*n
 		size := c.width * c.height

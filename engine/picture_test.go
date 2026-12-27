@@ -117,12 +117,14 @@ func TestResizedKeepsTheDetail(t *testing.T) {
 	if c := out.Canvas(); c.Detail() != 3 || c.Width() != 18 || c.Height() != 12 {
 		t.Errorf("wanted a detail of 3 and 18 by 12 pixels, got %d and %d by %d", c.Detail(), c.Width(), c.Height())
 	}
-	fb.textOnly = true
-	if out, err = fb.resized(6, 2); err != nil {
-		t.Fatal(err)
-	}
-	if got := out.Canvas().SetDetail(2); got != 1 {
-		t.Errorf("wanted a frame for text to stay one when it is resized, got a detail of %d", got)
+	for _, finest := range []int{1, 2} {
+		fb.finest = finest
+		if out, err = fb.resized(6, 2); err != nil {
+			t.Fatal(err)
+		}
+		if got := out.Canvas().SetDetail(maxDetail); got != finest {
+			t.Errorf("wanted a frame for an output of at most %d to stay one when it is resized, got a detail of %d", finest, got)
+		}
 	}
 }
 

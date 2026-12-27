@@ -19,7 +19,7 @@ type FrameBuffer struct {
 	depth         []float64
 	canvas        *Canvas  // created on first use by Canvas
 	picture       *picture // created by the first Compose at a detail above 1
-	textOnly      bool     // the output shows no pictures, so the Canvas has a detail of 1
+	finest        int      // the most detail the output can show, 1 where it shows characters alone
 }
 
 func (fb *FrameBuffer) inBounds(x, y int) bool {
@@ -37,6 +37,7 @@ func NewFrameBuffer(w, h int) (*FrameBuffer, error) {
 		height: h,
 		frame:  allocatedFrame,
 		depth:  make([]float64, w*h),
+		finest: maxDetail,
 	}
 	fb.Clear()
 
@@ -51,7 +52,7 @@ func (fb *FrameBuffer) resized(w, h int) (*FrameBuffer, error) {
 	if err != nil {
 		return nil, err
 	}
-	out.textOnly = fb.textOnly
+	out.finest = fb.finest
 	if fb.canvas != nil {
 		out.Canvas().Seamless = fb.canvas.Seamless
 		out.canvas.SetDetail(fb.canvas.detail)

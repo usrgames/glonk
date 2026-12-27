@@ -313,7 +313,9 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 		return err
 	}
 
-	nfb.textOnly = !tty.headless || cfg.Picture == nil // a terminal may still say it shows pictures
+	if !tty.headless || cfg.Picture == nil {
+		nfb.finest = 1 // a terminal may still say it shows pictures
+	}
 	trueColor := cfg.Colors.useTrueColor(tty.headless, runtime.GOOS, os.Getenv)
 
 	// From here a quit signal must reach the deferred Teardown, not kill the process
@@ -354,7 +356,7 @@ func Run(ctx context.Context, game Game, cfg Config) (err error) {
 	// them and said that size is asked for them.
 	pixels := answers.pixels && answers.cellW > 0 && answers.cellH > 0
 	if askPictures && answers.pictures {
-		tty.tiles, nfb.textOnly = &tiles{}, false
+		tty.tiles, nfb.finest = &tiles{}, maxDetail
 	}
 
 	period := time.Second / time.Duration(cfg.FPS)

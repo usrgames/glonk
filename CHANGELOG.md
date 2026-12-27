@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- `Canvas.SetDetail` gives finer pixels in Windows Terminal too, up to 2, as Sixel: on Windows, with true color, and not over SSH (#209).
+
 ### Changed
 
 - The guides no longer call Windows untested: whole games have been played there by hand, in Windows Terminal 1.25 on Windows 11 (#19).

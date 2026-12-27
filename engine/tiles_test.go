@@ -401,7 +401,7 @@ func TestDrawnCell(t *testing.T) {
 func TestTilesOfAFrameWithoutAPictureChangeNothing(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 5))
 	fb := randomFrame(t, rng, 30, 12)
-	with, without := picturePresenter(8, 16), newPresenter(true, true)
+	with, sixel, without := picturePresenter(8, 16), sixelPresenter(), newPresenter(true, true)
 	for step := range 60 {
 		change(rng, fb, rng.IntN(9))
 		c := fb.Canvas()
@@ -410,14 +410,15 @@ func TestTilesOfAFrameWithoutAPictureChangeNothing(t *testing.T) {
 		c.Compose()
 		if step%9 == 0 {
 			with.invalidate()
+			sixel.invalidate()
 			without.invalidate()
 		}
-		var a, b bytes.Buffer
-		if err := errors.Join(with.present(&a, fb, 28, 12), without.present(&b, fb, 28, 12)); err != nil {
+		var a, b, s bytes.Buffer
+		if err := errors.Join(with.present(&a, fb, 28, 12), sixel.present(&s, fb, 28, 12), without.present(&b, fb, 28, 12)); err != nil {
 			t.Fatal(err)
 		}
-		if a.String() != b.String() {
-			t.Fatalf("step %d: wanted %q, got %q", step, b.String(), a.String())
+		if a.String() != b.String() || s.String() != b.String() {
+			t.Fatalf("step %d: wanted %q, got %q, and %q with Sixel", step, b.String(), a.String(), s.String())
 		}
 	}
 	if got, want := (&terminal{tiles: with.tiles}).exitSequence().String(), (&terminal{}).exitSequence().String(); got != want {
@@ -426,27 +427,28 @@ func TestTilesOfAFrameWithoutAPictureChangeNothing(t *testing.T) {
 }
 
 func TestTilesStopAllocating(t *testing.T) {
-	fb, c := fineFrame(t, 60, 20, 2)
-	p := picturePresenter(16, 34)
-	i := 0
-	draw := func() {
-		i++
-		fb.Clear()
-		c.Clear()
-		c.FillRect(0, 0, c.Width(), c.Height(), RGB(9, 9, 90))
-		c.FillRect(i%7, i%5, 40+i%7, 30, gold)
-		for k := range 300 {
-			c.Set(k*7%c.Width(), (k*13+i%7)%c.Height(), RGB(uint8(k), uint8(i%7), 9))
+	for name, p := range map[string]*presenter{"the kitty graphics protocol": picturePresenter(16, 34), "Sixel": sixelPresenter()} {
+		fb, c := fineFrame(t, 60, 20, 2)
+		i := 0
+		draw := func() {
+			i++
+			fb.Clear()
+			c.Clear()
+			c.FillRect(0, 0, c.Width(), c.Height(), RGB(9, 9, 90))
+			c.FillRect(i%7, i%5, 40+i%7, 30, gold)
+			for k := range 300 {
+				c.Set(k*7%c.Width(), (k*13+i%7)%c.Height(), RGB(uint8(k), uint8(i%7), 9))
+			}
+			c.Compose()
+			if err := p.present(io.Discard, fb, 60, 20); err != nil {
+				t.Fatal(err)
+			}
 		}
-		c.Compose()
-		if err := p.present(io.Discard, fb, 60, 20); err != nil {
-			t.Fatal(err)
+		for range 40 {
+			draw()
 		}
-	}
-	for range 40 {
-		draw()
-	}
-	if n := testing.AllocsPerRun(50, draw); n != 0 {
-		t.Errorf("wanted no allocations once the buffers have grown, got %v a frame", n)
+		if n := testing.AllocsPerRun(50, draw); n != 0 {
+			t.Errorf("%s: wanted no allocations once the buffers have grown, got %v a frame", name, n)
+		}
 	}
 }

@@ -35,6 +35,7 @@ type vterm struct {
 	syncs     int    // how many synchronized updates have been completed
 
 	pictures *vpictures // set for a terminal that shows pictures; nil fails on a sequence about one
+	sixels   *vsixels   // the same for one that shows them as Sixel
 	cut      bool       // the last write was cut off, so what is pending is ended by an escape
 }
 
@@ -47,6 +48,9 @@ func newVterm(t testing.TB, w, h int) *vterm {
 func (v *vterm) eraseAll() {
 	for i := range v.grid {
 		v.grid[i] = vcell{r: ' '}
+	}
+	if v.sixels != nil {
+		clear(v.sixels.pixels)
 	}
 }
 
@@ -65,7 +69,7 @@ func (v *vterm) Write(p []byte) (int, error) {
 		if v.cut {
 			// Whatever the write was cut off in, an escape ends it.
 			at := bytes.IndexByte(data[min(1, len(data)):], 0x1b)
-			if v.pictures == nil || at < 0 {
+			if v.pictures == nil && v.sixels == nil || at < 0 {
 				v.t.Fatalf("wanted what was cut off to be ended first, got %q", data)
 			}
 			rest := data[1+at:]
@@ -77,6 +81,12 @@ func (v *vterm) Write(p []byte) (int, error) {
 				}
 				if !bytes.HasPrefix(rest, []byte(endStringSeq)) {
 					v.t.Fatalf("wanted the end of the image that was cut off, got %q", rest)
+				}
+			}
+			if v.sixels != nil && bytes.HasPrefix(data, []byte("\x1bP")) {
+				v.sixels.image(v, data[2:1+at])
+				if bytes.HasPrefix(rest, []byte("\x1b\x1b")) {
+					rest = rest[1:] // it was cut off in its end, and the second escape begins again
 				}
 			}
 			data, v.cut = rest, false
@@ -109,6 +119,9 @@ func (v *vterm) Write(p []byte) (int, error) {
 // put writes r at the cursor in the current style.
 func (v *vterm) put(r rune) {
 	v.grid[v.y*v.w+v.x] = vcell{r: r, st: v.pen}
+	if v.sixels != nil {
+		v.sixels.eraseCell(v, v.x, v.y)
+	}
 	if v.x < v.w-1 {
 		v.x++
 	}
@@ -121,10 +134,10 @@ func (v *vterm) escape(data []byte) (n int, done bool) {
 	if len(data) < 2 {
 		return 0, false
 	}
-	if v.pictures != nil && data[1] == '\\' {
+	if (v.pictures != nil || v.sixels != nil) && data[1] == '\\' {
 		return 2, true // the end of a string, where there is none
 	}
-	if v.pictures != nil && data[1] == '_' {
+	if v.pictures != nil && data[1] == '_' || v.sixels != nil && data[1] == 'P' {
 		end := bytes.IndexByte(data[2:], 0x1b)
 		if end < 0 || 2+end+1 == len(data) {
 			return 0, false
@@ -132,7 +145,11 @@ func (v *vterm) escape(data []byte) (n int, done bool) {
 		if data[2+end+1] != '\\' {
 			v.t.Fatalf("wanted the string to end with ESC \\, got %q", data[2+end:2+end+2])
 		}
-		v.pictures.command(v, data[2:2+end])
+		if data[1] == 'P' {
+			v.sixels.image(v, data[2:2+end])
+		} else {
+			v.pictures.command(v, data[2:2+end])
+		}
 		return 2 + end + 2, true
 	}
 	if data[1] != '[' {

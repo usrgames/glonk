@@ -100,6 +100,14 @@ func TestExitSequence(t *testing.T) {
 	}
 }
 
+// A Sixel image that a failed write cut off is ended first, or it would take in the rest.
+func TestExitSequenceEndsASixelImage(t *testing.T) {
+	want := endStringSeq + (&terminal{}).exitSequence().String()
+	if got := (&terminal{sixels: &sixels{}}).exitSequence().String(); got != want {
+		t.Errorf("wanted %q, got %q", want, got)
+	}
+}
+
 func TestTeardownBeforeSetupDoesNothing(t *testing.T) {
 	r, _, err := os.Pipe() // not a terminal, so touching it would fail loudly
 	if err != nil {

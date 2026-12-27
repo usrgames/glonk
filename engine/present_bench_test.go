@@ -189,9 +189,9 @@ func paintTurn(c *Canvas, i int) {
 	}
 }
 
-// BenchmarkPictures is a full screen of 160 by 53 cells of 16 by 34 pixels in a terminal that shows pictures, at
-// two pixels across a cell, against the same scene in half blocks. The scene is drawn first, so only what sends
-// it is timed.
+// BenchmarkPictures is a full screen of 160 by 53 cells of 16 by 34 pixels in a terminal that shows pictures, with
+// the kitty graphics protocol and as Sixel, at two pixels across a cell, against the same scene in half blocks. The
+// scene is drawn first, so only what sends it is timed.
 func BenchmarkPictures(b *testing.B) {
 	const cols, rows, frames = 160, 53, 60
 	still := func(c *Canvas, _ int) { paintTurn(c, 0) }
@@ -207,7 +207,15 @@ func BenchmarkPictures(b *testing.B) {
 		}},
 		{"still", still},
 	} {
-		for _, detail := range []int{1, 2} {
+		for _, way := range []struct {
+			name   string
+			detail int
+			make   func() *presenter
+		}{
+			{"half blocks", 1, func() *presenter { return newPresenter(true, true) }},
+			{"picture", 2, func() *presenter { return picturePresenter(16, 34) }},
+			{"Sixel", 2, sixelPresenter},
+		} {
 			seq := make([]*FrameBuffer, frames)
 			for i := range seq {
 				fb, err := NewFrameBuffer(cols, rows)
@@ -215,17 +223,14 @@ func BenchmarkPictures(b *testing.B) {
 					b.Fatal(err)
 				}
 				c := fb.Canvas()
-				c.SetDetail(detail)
+				c.SetDetail(way.detail)
 				sc.paint(c, i)
 				c.Compose()
 				fb.DrawText(2, 1, "score 1200", RGB(255, 255, 255))
 				seq[i] = fb
 			}
-			b.Run(sc.name+"/"+[]string{"half blocks", "picture"}[detail-1], func(b *testing.B) {
-				p := newPresenter(true, true)
-				if detail > 1 {
-					p = picturePresenter(16, 34)
-				}
+			b.Run(sc.name+"/"+way.name, func(b *testing.B) {
+				p := way.make()
 				var out countingWriter
 				n := 0
 				next := func() {

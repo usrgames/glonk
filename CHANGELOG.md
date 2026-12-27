@@ -4,6 +4,10 @@ All notable changes to glonk are written here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- The guides no longer call Windows untested: whole games have been played there by hand, in Windows Terminal 1.25 on Windows 11 (#19).
+
 ## [0.21.0] - 2026-12-26
 
 On top of 0.20.0 this release runs on Windows consoles: it turns their escape sequences on, stops reading them when a run ends, and draws in true color. Nothing was removed or renamed, and no new name was added. The module needs the same versions of `golang.org/x/sys` and `golang.org/x/term` as 0.20.0.

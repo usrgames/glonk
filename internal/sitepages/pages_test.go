@@ -111,7 +111,7 @@ var shell = template.Must(template.New("page").Parse(`<!doctype html>
     <a href="https://github.com/usrgames/glonk/blob/main/BRAND.md">Brand</a>
     <a href="https://github.com/usrgames/glonk/blob/main/LICENSE">MIT license</a>
   </nav>
-  <p class="fine">Early and pre-1.0: the API may change. Built to work in most terminals; Windows is untested.</p>
+  <p class="fine">Early and pre-1.0: the API may change. Built to work in most terminals.</p>
 </footer>
 
 </div>

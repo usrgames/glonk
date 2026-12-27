@@ -9,7 +9,7 @@ glonk is built to work in most terminals. This guide says what it needs from one
 - **Cells are taken as twice as tall as they are wide.** That is what makes a cube look like a cube. Set `Camera.CellAspect` for a font that is not.
 - **Line wrapping is turned off while a game runs,** and all of it is undone when `Run` returns.
 - **glonk is developed on macOS,** and tested mainly in Ghostty.
-- **Windows is untested.**
+- **Windows:** tried in Windows Terminal 1.25 on Windows 11. Keys can be held there. There is no suspend, and pictures are off.
 
 ## What it uses where a terminal has it
 

@@ -125,6 +125,6 @@ A `Mixer` mixes the sounds, and a `Speaker` plays the mix on the sound device. T
 - **On the machine the game runs on.** Over SSH, that is the server's speakers, not the player's.
 - **macOS and Linux need no C compiler.** Linux plays through PulseAudio, or ALSA where there is none.
 - **In a browser,** the sound starts once the visitor presses a key or clicks: browsers allow nothing sooner.
-- **Windows is untested.** There, a missing device is silence and not an error.
+- **On Windows,** a missing device is silence and not an error.
 
 `sound/examples/listen` has three sounds to walk among. `go run glonk.dev/sound/examples/listen@latest` runs it without a clone.
